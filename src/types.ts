@@ -13,6 +13,7 @@ export interface ConversionOptions {
   pageSize?: PageSize;
   audioBitrate?: AudioBitrate;
   videoQuality?: VideoQuality;
+  cookiesFile?: string;
 }
 
 export interface Settings {
