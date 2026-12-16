@@ -1,9 +1,32 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import sharp from 'sharp';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, HeadingLevel, ExternalHyperlink } from 'docx';
 import { HwpxBuilder } from '../vendor/handoc.mjs';
+import { ffmpegBinary } from '../engine/media.mjs';
+
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(ffmpegBinary(), ['-hide_banner', '-loglevel', 'error', '-y', ...args], { windowsHide: true });
+    child.once('error', reject);
+    child.once('close', (code) => code === 0 ? resolve() : reject(new Error(`ffmpeg test fixture failed (${code})`)));
+  });
+}
+
+export async function createVideoFixture(file) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await runFfmpeg(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-f', 'lavfi', '-i', 'color=c=blue:s=64x48:d=1',
+    '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', file]);
+  return file;
+}
+
+export async function createSilentVideoFixture(file) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await runFfmpeg(['-f', 'lavfi', '-i', 'color=c=black:s=64x48:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file]);
+  return file;
+}
 
 export async function createFixtures(directory) {
   await fs.mkdir(directory, { recursive: true });

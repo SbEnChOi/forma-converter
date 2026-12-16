@@ -6,7 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
 import { fileURLToPath } from 'node:url';
-import { createFixtures } from '../tests/fixtures.mjs';
+import { createFixtures, createVideoFixture } from '../tests/fixtures.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'output', 'playwright', new Date().toISOString().replace(/[:.]/g, '-'));
@@ -18,6 +18,7 @@ const broken = path.join(path.dirname(fixtures.photo), '열리지 않는 사진.
 await fs.writeFile(broken, 'broken image');
 const pdfCopy = path.join(path.dirname(fixtures.pdf), '크기 변경할 PDF.pdf');
 await fs.copyFile(fixtures.pdf, pdfCopy);
+const video = await createVideoFixture(path.join(path.dirname(fixtures.photo), '짧은 영상.mp4'));
 const destination = path.join(output, '변환 결과');
 await fs.mkdir(destination);
 
@@ -62,7 +63,7 @@ try {
   oldSettings = await page.evaluate(() => window.forma.getSettings());
   await page.evaluate(() => window.forma.saveSettings({ theme: 'light', destination: null, combineImages: false }));
   await page.screenshot({ path: path.join(output, '01-empty.png') });
-  const inputs = [longName, fixtures.hwpx, fixtures.pdf, broken, path.join(root, 'vendor/jhwpx-converter/samples/sample_basic.hwp'), fixtures.markdownDoc];
+  const inputs = [longName, fixtures.hwpx, fixtures.pdf, broken, path.join(root, 'vendor/jhwpx-converter/samples/sample_basic.hwp'), fixtures.markdownDoc, video];
   if (capabilities.word) inputs.push(fixtures.docx);
   await page.evaluate((paths) => window.forma.addPaths(paths), inputs);
   assert.equal((await page.evaluate(() => window.forma.getState())).jobs.length, inputs.length);
@@ -80,6 +81,9 @@ try {
   await page.getByRole('button', { name: `${path.basename(fixtures.hwpx)} 변환 설정`, exact: true }).click();
   await page.getByLabel('PDF 용지 크기').selectOption('b4');
   await page.getByRole('button', { name: '설정 적용', exact: true }).click();
+  await page.getByRole('button', { name: `${path.basename(video)} 변환 설정`, exact: true }).click();
+  await page.getByLabel('MP3 음질').selectOption('128');
+  await page.getByRole('button', { name: '설정 적용', exact: true }).click();
   await page.getByRole('button', { name: /PDF 크기/ }).click();
   await page.getByLabel('PDF 용지 크기 한 번에 바꾸기').selectOption('b4');
   await page.waitForTimeout(250);
@@ -95,6 +99,25 @@ try {
   const resizedSize = resizedPdf.getPage(0).getSize();
   assert.ok(Math.abs(Math.min(resizedSize.width, resizedSize.height) - 728.5) < 1.5 && Math.abs(Math.max(resizedSize.width, resizedSize.height) - 1031.8) < 1.5, JSON.stringify(resizedSize));
 
+  await page.getByRole('button', { name: /^동영상/ }).click();
+  await page.getByRole('heading', { name: '동영상 변환', exact: true }).waitFor();
+  await page.getByLabel('YouTube 영상 링크').fill('https://vimeo.com/123');
+  await page.getByRole('button', { name: '링크 추가', exact: true }).click();
+  await page.locator('.notification').filter({ hasText: 'YouTube 영상 링크를 확인해 주세요' }).waitFor();
+  await page.getByRole('button', { name: '알림 닫기' }).click();
+  await page.getByLabel('YouTube 영상 링크').fill('https://youtu.be/jNQXAC9IVRw');
+  await page.getByRole('button', { name: '링크 추가', exact: true }).click();
+  const youtubeState = await waitForState(page, (snapshot) => snapshot.jobs.some((job) => job.url), 'YouTube link');
+  const youtubeJob = youtubeState.jobs.find((job) => job.url);
+  assert.equal(youtubeJob.format, 'mp4');
+  assert.equal(youtubeJob.category, 'video');
+  await page.getByRole('button', { name: `${youtubeJob.name} 변환 설정`, exact: true }).click();
+  await page.getByLabel('YouTube 화질').selectOption('1080p');
+  await page.getByRole('button', { name: '설정 적용', exact: true }).click();
+  const youtubeReady = await waitForState(page, (snapshot) => snapshot.jobs.find((job) => job.url)?.options.videoQuality === '1080p', 'YouTube quality');
+  assert.equal(youtubeReady.jobs.find((job) => job.url).url, 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
+  await page.screenshot({ path: path.join(output, '02b-video-and-youtube.png') });
+  await page.evaluate((id) => window.forma.removeJob(id), youtubeJob.id);
   await page.getByRole('button', { name: /전체 파일/ }).click();
   await page.getByRole('button', { name: /변환 시작/ }).click();
   state = await waitForState(page, (snapshot) => snapshot.jobs.every((job) => ['completed', 'failed'].includes(job.status)), 'full batch');
@@ -110,6 +133,11 @@ try {
   assert.equal(markdownJob.status, 'completed');
   assert.match(await fs.readFile(markdownJob.outputs[0], 'utf8'), /# 문서 개요/);
   assert.ok(markdownJob.outputs.some((file) => file.endsWith('.png')), 'Markdown images must be saved with the document');
+  const videoJob = state.jobs.find((job) => job.name === path.basename(video));
+  assert.equal(videoJob.status, 'completed', videoJob.error);
+  assert.ok(videoJob.outputs[0].endsWith('.mp3'));
+  assert.equal(videoJob.options.audioBitrate, 128);
+  assert.ok(!state.jobs.some((job) => job.url), 'the YouTube job added for the check must be removed before the local batch');
   await page.screenshot({ path: path.join(output, '03-completed-and-error.png') });
   await page.getByRole('button', { name: /^설정/ }).click();
   await page.getByRole('dialog', { name: '설정', exact: true }).waitFor();

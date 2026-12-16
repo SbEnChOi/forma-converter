@@ -1,10 +1,12 @@
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { defaultSettings, getFormatInfo, normalizeOptions, normalizeSettings } from './catalog.mjs';
 import { makeThumbnail } from './images.mjs';
+import { parseYoutubeUrl } from './media.mjs';
 
 const terminalStates = new Set(['completed', 'failed', 'cancelled']);
 export function executeInWorker(input, signal, phase) {
@@ -49,9 +51,10 @@ export function formatsFor(info, capabilities) {
 }
 
 export class JobManager extends EventEmitter {
-  constructor({ userData, capabilities, execute = executeInWorker, thumbnail = makeThumbnail }) {
+  constructor({ userData, capabilities, execute = executeInWorker, thumbnail = makeThumbnail, downloadsDir }) {
     super();
     this.userData = userData; this.capabilities = capabilities; this.execute = execute; this.thumbnail = thumbnail;
+    this.downloadsDir = downloadsDir || path.join(os.homedir(), 'Downloads');
     this.jobs = []; this.history = []; this.settings = { ...defaultSettings };
     this.running = false; this.batch = []; this.active = null; this.controller = null;
     this.persistence = Promise.resolve(); this.runPromise = null;
@@ -116,6 +119,19 @@ export class JobManager extends EventEmitter {
     if (errors.length) throw new Error(errors.slice(0, 4).join('\n') + (errors.length > 4 ? `\n외 ${errors.length - 4}개 파일` : ''));
   }
 
+  async addYoutube(value) {
+    if (this.jobs.length >= 500) throw new Error('목록에 500개까지 추가할 수 있습니다. 완료한 파일을 정리해 주세요.');
+    const link = parseYoutubeUrl(value);
+    if (!link) throw new Error('YouTube 영상 링크를 확인해 주세요. 예: https://www.youtube.com/watch?v=…');
+    if (this.jobs.some((job) => job.url === link.url && ['pending', 'processing', 'cancelling'].includes(job.status))) return;
+    const job = {
+      id: randomUUID(), source: link.url, url: link.url, name: `YouTube 영상 (${link.id})`, extension: 'url',
+      category: 'video', size: 0, format: 'mp4', availableFormats: ['mp4'],
+      options: normalizeOptions(this.settings), outputs: [], warnings: [], status: 'pending', createdAt: new Date().toISOString(),
+    };
+    this.jobs.push(job); this.changed();
+  }
+
   update({ id, format, options }) {
     const job = this.jobs.find((entry) => entry.id === id);
     if (!job || !['pending', 'failed', 'cancelled'].includes(job.status)) throw new Error('변환을 마친 파일은 다시 추가해 주세요.');
@@ -177,7 +193,12 @@ export class JobManager extends EventEmitter {
         this.active = id; this.controller = new AbortController();
         job.status = 'processing'; job.phase = '준비 중'; job.outputs = []; job.warnings = []; delete job.error; this.changed();
         try {
-          const result = await this.execute({ source: job.source, sources: job.sources, sourceOptions: job.sourceOptions, format: job.format, options: job.options, destination: this.batchDestination }, this.controller.signal, (phase) => { job.phase = phase; this.changed(); });
+          const destination = this.batchDestination || (job.url ? path.join(this.downloadsDir, 'Forma') : null);
+          const result = await this.execute({ source: job.source, sources: job.sources, sourceOptions: job.sourceOptions, url: job.url, format: job.format, options: job.options, destination, toolsDir: this.userData }, this.controller.signal, (phase) => { job.phase = phase; this.changed(); });
+          if (job.url && result.paths[0]) {
+            job.name = path.basename(result.paths[0]);
+            job.extension = path.extname(job.name).slice(1).toLowerCase();
+          }
           job.status = 'completed'; job.outputs = result.paths; job.warnings = result.warnings;
         } catch (error) {
           job.status = this.controller.signal.aborted || error.name === 'AbortError' ? 'cancelled' : 'failed';

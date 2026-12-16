@@ -2,6 +2,8 @@ import path from 'node:path';
 
 const imageOutputs = ['jpg', 'png', 'webp', 'avif', 'tiff', 'pdf'];
 export const pageSizeValues = Object.freeze(['original', 'a3', 'a4', 'a5', 'b4', 'b5', 'letter', 'legal']);
+export const audioBitrateValues = Object.freeze([128, 192, 320]);
+export const videoQualityValues = Object.freeze(['360p', '480p', '720p', '1080p', 'best']);
 const definitions = {
   jpg: ['image', imageOutputs, 'png'], jpeg: ['image', imageOutputs, 'png'],
   png: ['image', imageOutputs, 'jpg'], webp: ['image', imageOutputs, 'png'],
@@ -22,12 +24,14 @@ const definitions = {
   ppt: ['presentation', ['pdf', 'pptx', 'png', 'jpg'], 'pdf'],
   pptx: ['presentation', ['pdf', 'png', 'jpg'], 'pdf'],
   pdf: ['pdf', ['pdf', 'png', 'jpg', 'txt', 'docx', 'md'], 'png'],
+  mp4: ['video', ['mp3'], 'mp3'],
 };
 
 export const supportedExtensions = Object.keys(definitions);
 export const defaultSettings = Object.freeze({
   destination: null, quality: 90, maxWidth: null, maxHeight: null,
   background: '#ffffff', theme: 'system', combineImages: false, pageSize: 'original',
+  audioBitrate: 192, videoQuality: '720p',
 });
 
 export function getFormatInfo(file) {
@@ -62,6 +66,14 @@ export function normalizeOptions(value = {}) {
   if (value.pageSize != null) {
     if (!pageSizeValues.includes(value.pageSize)) throw new Error('PDF 용지 크기를 확인해 주세요.');
     options.pageSize = value.pageSize;
+  }
+  if (value.audioBitrate != null) {
+    if (!audioBitrateValues.includes(value.audioBitrate)) throw new Error('MP3 음질을 확인해 주세요.');
+    options.audioBitrate = value.audioBitrate;
+  }
+  if (value.videoQuality != null) {
+    if (!videoQualityValues.includes(value.videoQuality)) throw new Error('YouTube 화질을 확인해 주세요.');
+    options.videoQuality = value.videoQuality;
   }
   return options;
 }

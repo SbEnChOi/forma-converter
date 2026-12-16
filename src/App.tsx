@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowRight, Check, CheckCheck, CircleAlert, FileText, Files, FolderOpen, History, Image, Info, LoaderCircle, Minus, Plus, RotateCcw, Scaling, Settings2, ShieldCheck, Square, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ArrowDownToLine, ArrowRight, Check, CheckCheck, CircleAlert, Clapperboard, FileText, Files, FolderOpen, History, Image, Info, Link2, LoaderCircle, Minus, Music, Plus, RotateCcw, Scaling, Settings2, ShieldCheck, Square, Trash2, X } from 'lucide-react';
 import type { AppState, Capabilities, FormaBridge, Job, PageSize } from './types';
 import { displayError, displayFormat, formatBytes, pageSizeOptions } from './utils';
 import { createPreviewBridge } from './preview';
@@ -12,16 +12,17 @@ import SettingsDialog from './components/SettingsDialog';
 const previewMode = import.meta.env.DEV && !window.forma;
 if (previewMode) window.forma = createPreviewBridge();
 
-type View = 'all' | 'image' | 'document' | 'pdf' | 'history';
+type View = 'all' | 'image' | 'document' | 'video' | 'pdf' | 'history';
 type DialogState = { type: 'settings' } | { type: 'options'; job: Job } | { type: 'details'; job: Job } | { type: 'formats' } | null;
 const initialState: AppState = {
   jobs: [], history: [], running: false, total: 0, finished: 0,
-  settings: { destination: null, quality: 90, maxWidth: null, maxHeight: null, background: '#ffffff', theme: 'system', combineImages: false, pageSize: 'original' },
+  settings: { destination: null, quality: 90, maxWidth: null, maxHeight: null, background: '#ffffff', theme: 'system', combineImages: false, pageSize: 'original', audioBitrate: 192, videoQuality: '720p' },
 };
 const views = [
   { id: 'all', label: '전체 파일', Icon: Files },
   { id: 'image', label: '사진', Icon: Image },
   { id: 'document', label: '문서', Icon: FileText },
+  { id: 'video', label: '동영상', Icon: Clapperboard },
   { id: 'pdf', label: 'PDF 크기', Icon: Scaling },
   { id: 'history', label: '변환 기록', Icon: History },
 ] as const;
@@ -30,7 +31,8 @@ function inView(job: Job, view: View) {
   if (view === 'all') return true;
   if (view === 'image') return job.category === 'image';
   if (view === 'pdf') return job.category === 'pdf';
-  if (view === 'document') return job.category !== 'image' && job.category !== 'pdf';
+  if (view === 'video') return job.category === 'video';
+  if (view === 'document') return ['document', 'spreadsheet', 'presentation'].includes(job.category);
   return false;
 }
 
@@ -42,6 +44,7 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [message, setMessage] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [youtubeUrl, setYoutubeUrl] = useState('');
   const [ready, setReady] = useState(false);
   const dragDepth = useRef(0);
   const closeDialog = useCallback(() => setDialog(null), []);
@@ -89,12 +92,12 @@ export default function App() {
   const pdfPhotos = visiblePending.filter(job => job.category === 'image' && job.format === 'pdf');
   const visibleJobs = view === 'history' ? state.history : state.jobs.filter(job => inView(job, view));
   const availableFormats = useMemo(() => [...new Set(visiblePending.flatMap(job => job.availableFormats))].sort((a, b) => {
-    const priority = ['pdf', 'jpg', 'png', 'webp', 'avif', 'tiff', 'docx', 'hwpx', 'txt', 'md', 'html', 'xlsx', 'csv', 'pptx'];
+    const priority = ['pdf', 'mp3', 'mp4', 'jpg', 'png', 'webp', 'avif', 'tiff', 'docx', 'hwpx', 'txt', 'md', 'html', 'xlsx', 'csv', 'pptx'];
     return priority.indexOf(a) - priority.indexOf(b);
   }), [state.jobs, view]);
   const allSize = visiblePending.reduce((total, job) => total + job.size, 0);
-  const title = view === 'history' ? '변환 기록' : view === 'image' ? '사진 변환' : view === 'document' ? '문서 변환' : view === 'pdf' ? 'PDF 크기 변경' : '파일 변환';
-  const subtitle = view === 'history' ? '이 컴퓨터에서 변환한 파일을 다시 찾아보세요.' : view === 'pdf' ? 'A4 PDF를 B4·A3 등으로 바꿔 보세요.' : '원하는 형식으로, 이 컴퓨터에서.';
+  const title = view === 'history' ? '변환 기록' : view === 'image' ? '사진 변환' : view === 'document' ? '문서 변환' : view === 'video' ? '동영상 변환' : view === 'pdf' ? 'PDF 크기 변경' : '파일 변환';
+  const subtitle = view === 'history' ? '이 컴퓨터에서 변환한 파일을 다시 찾아보세요.' : view === 'video' ? 'MP4는 MP3로, YouTube 영상은 MP4로 저장하세요.' : view === 'pdf' ? 'A4 PDF를 B4·A3 등으로 바꿔 보세요.' : '원하는 형식으로, 이 컴퓨터에서.';
   const isHistory = view === 'history';
 
   function applyFormat(format: string) {
@@ -120,6 +123,13 @@ export default function App() {
     action(() => bridge.chooseFiles(view === 'pdf' ? 'pdf' : undefined));
   }
 
+  function addYoutube(event: FormEvent) {
+    event.preventDefault();
+    const value = youtubeUrl.trim();
+    if (!bridge || !value) return;
+    action(async () => { await bridge.addYoutube(value); setYoutubeUrl(''); });
+  }
+
   if (!bridge) return <div className="connection-error"><FormaMark /><h1>Forma를 다시 열어 주세요</h1><p>{message || '앱에 연결하지 못했습니다.'}</p></div>;
 
   return <div className={`app-shell ${dragging ? 'is-dragging' : ''}`}
@@ -141,14 +151,18 @@ export default function App() {
 
     <main className="main-area">
       <header className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><button className="button add-button" title="파일 추가 (Ctrl+O)" onClick={addFiles}><Plus size={16} strokeWidth={2} /><span>파일 추가</span></button></header>
-      <div className="workspace">
+      <div className={`workspace ${view === 'video' ? 'is-video' : ''}`}>
+        {view === 'video' && <form className="youtube-form" onSubmit={addYoutube}>
+          <label className="youtube-input"><Link2 size={15} /><input aria-label="YouTube 영상 링크" type="text" inputMode="url" placeholder="YouTube 영상 링크를 붙여넣으세요 (youtube.com/watch?v=…)" value={youtubeUrl} onChange={event => setYoutubeUrl(event.target.value)} autoComplete="off" spellCheck={false} /></label>
+          <button className="button secondary" type="submit" disabled={!youtubeUrl.trim()}><Plus size={15} />링크 추가</button>
+        </form>}
         {visibleJobs.length === 0 ? <div className="empty-workspace">
           {isHistory ? <div className="history-empty"><div className="empty-circle"><History size={30} strokeWidth={1.4} /></div><h2>아직 변환 기록이 없어요</h2><p>변환이 끝난 파일을 여기에서 다시 열 수 있습니다.</p><button className="button secondary" onClick={() => setView('all')}>파일 변환으로 이동<ArrowRight size={14} /></button></div> : <>
             <button className="drop-zone" onClick={addFiles} aria-label="파일을 선택하거나 여기에 끌어놓으세요">
-              <FileIllustration /><h2>{view === 'image' ? '변환할 사진을 추가하세요' : view === 'document' ? '변환할 문서를 추가하세요' : view === 'pdf' ? '크기를 바꿀 PDF를 추가하세요' : '변환할 파일을 추가하세요'}</h2><p>{view === 'pdf' ? 'PDF를 끌어놓고 새 용지 크기를 고르세요.' : '파일을 여기로 끌어놓거나 아래 버튼을 눌러 주세요.'}</p><span className="drop-button"><Plus size={16} />{view === 'pdf' ? 'PDF 선택' : '파일 선택'}</span><span className="drop-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>O</kbd></span>
+              <FileIllustration /><h2>{view === 'image' ? '변환할 사진을 추가하세요' : view === 'document' ? '변환할 문서를 추가하세요' : view === 'video' ? '변환할 동영상을 추가하세요' : view === 'pdf' ? '크기를 바꿀 PDF를 추가하세요' : '변환할 파일을 추가하세요'}</h2><p>{view === 'pdf' ? 'PDF를 끌어놓고 새 용지 크기를 고르세요.' : view === 'video' ? 'MP4를 끌어놓거나 위에 YouTube 링크를 붙여넣으세요.' : '파일을 여기로 끌어놓거나 아래 버튼을 눌러 주세요.'}</p><span className="drop-button"><Plus size={16} />{view === 'pdf' ? 'PDF 선택' : '파일 선택'}</span><span className="drop-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>O</kbd></span>
             </button>
-            {view === 'pdf' ? <div className="empty-formats"><span><Scaling size={15} />A4 · B4 · A3 · Letter</span><span className="formats-divider" /><span><FileText size={15} />PDF 페이지 크기 변경</span></div> : <div className="empty-formats"><span><Image size={15} />JPG · PNG · HEIC · WEBP</span><span className="formats-divider" /><span><FileText size={15} />PDF · HWP · HWPX · Office</span></div>}
-            <div className="workflow-hint"><span><b>1</b>{view === 'pdf' ? 'PDF 추가' : '파일 추가'}</span><ArrowRight size={13} /><span><b>2</b>{view === 'pdf' ? '용지 크기' : '형식 선택'}</span><ArrowRight size={13} /><span><b>3</b>변환 완료</span></div>
+            {view === 'pdf' ? <div className="empty-formats"><span><Scaling size={15} />A4 · B4 · A3 · Letter</span><span className="formats-divider" /><span><FileText size={15} />PDF 페이지 크기 변경</span></div> : view === 'video' ? <div className="empty-formats"><span><Music size={15} />MP4 → MP3</span><span className="formats-divider" /><span><Link2 size={15} />YouTube → MP4</span></div> : <div className="empty-formats"><span><Image size={15} />JPG · PNG · HEIC · WEBP</span><span className="formats-divider" /><span><FileText size={15} />PDF · HWP · HWPX · Office</span></div>}
+            <div className="workflow-hint"><span><b>1</b>{view === 'pdf' ? 'PDF 추가' : view === 'video' ? '영상 추가 · 링크' : '파일 추가'}</span><ArrowRight size={13} /><span><b>2</b>{view === 'pdf' ? '용지 크기' : view === 'video' ? '음질 · 화질' : '형식 선택'}</span><ArrowRight size={13} /><span><b>3</b>변환 완료</span></div>
           </>}
         </div> : <div className="populated-workspace">
           <div className="list-toolbar"><div className="list-title"><span>{isHistory ? '최근 변환' : '변환할 파일'}</span><span className="count-badge">{visibleJobs.length}</span></div><div className="list-tools">
@@ -165,18 +179,18 @@ export default function App() {
       </div>
 
       <footer className="conversion-footer">
-        <div className="destination-row"><button className="destination-button" onClick={() => action(() => bridge.chooseFolder())} title={state.settings.destination || '원본 옆의 변환된 파일 폴더'}><FolderOpen size={16} strokeWidth={1.7} /><span className="destination-label">저장 위치</span><span className="destination-path">{state.settings.destination || '원본 옆의 ‘변환된 파일’ 폴더'}</span><span className="destination-change">변경</span></button><span className="offline-indicator"><span />내 컴퓨터에서만</span></div>
+        <div className="destination-row"><button className="destination-button" onClick={() => action(() => bridge.chooseFolder())} title={state.settings.destination || (view === 'video' ? '원본 옆 · YouTube는 내려받기 폴더의 Forma' : '원본 옆의 변환된 파일 폴더')}><FolderOpen size={16} strokeWidth={1.7} /><span className="destination-label">저장 위치</span><span className="destination-path">{state.settings.destination || (view === 'video' ? '원본 옆 · YouTube는 내려받기 폴더의 Forma' : '원본 옆의 ‘변환된 파일’ 폴더')}</span><span className="destination-change">변경</span></button><span className="offline-indicator"><span />내 컴퓨터에서만</span></div>
         <div className="conversion-action-row"><div className="conversion-summary" aria-live="polite">
-          {state.running ? <><div className="summary-title"><LoaderCircle size={15} className="spin" />파일을 변환하고 있어요<span className="summary-count">{state.finished} / {state.total}</span></div><div className="overall-progress" role="progressbar" aria-label="전체 변환 진행" aria-valuenow={state.finished} aria-valuemin={0} aria-valuemax={state.total || 1}><span style={{ width: `${state.total ? state.finished / state.total * 100 : 0}%` }} /></div></> : visiblePending.length > 0 ? <><div className="summary-title">{visiblePending.length}개 파일 준비됨<span className="summary-size">{formatBytes(allSize)}</span></div>{pdfPhotos.length >= 2 ? <label className="combine-checkbox"><input type="checkbox" checked={state.settings.combineImages} onChange={event => action(() => bridge.saveSettings({ combineImages: event.target.checked }))} /><span>사진을 PDF 하나로 합치기</span></label> : <p className="summary-description">{view === 'pdf' ? 'PDF 용지 크기를 고른 뒤 변환하세요.' : '원본 파일은 그대로 보관됩니다.'}</p>}</> : completed.length > 0 ? <><div className="summary-title summary-success"><Check size={16} />{completed.length}개 파일 변환 완료</div><p className="summary-description">파일 옆의 ‘열기’로 결과를 확인하세요.</p></> : <><div className="summary-title">파일을 추가하면 준비 끝.</div><p className="summary-description">{view === 'pdf' ? 'PDF를 추가하고 새 용지 크기를 고르세요.' : '사진과 문서, 여러 개도 한 번에 변환하세요.'}</p></>}
+          {state.running ? <><div className="summary-title"><LoaderCircle size={15} className="spin" />파일을 변환하고 있어요<span className="summary-count">{state.finished} / {state.total}</span></div><div className="overall-progress" role="progressbar" aria-label="전체 변환 진행" aria-valuenow={state.finished} aria-valuemin={0} aria-valuemax={state.total || 1}><span style={{ width: `${state.total ? state.finished / state.total * 100 : 0}%` }} /></div></> : visiblePending.length > 0 ? <><div className="summary-title">{visiblePending.length}개 파일 준비됨<span className="summary-size">{formatBytes(allSize)}</span></div>{pdfPhotos.length >= 2 ? <label className="combine-checkbox"><input type="checkbox" checked={state.settings.combineImages} onChange={event => action(() => bridge.saveSettings({ combineImages: event.target.checked }))} /><span>사진을 PDF 하나로 합치기</span></label> : <p className="summary-description">{view === 'pdf' ? 'PDF 용지 크기를 고른 뒤 변환하세요.' : view === 'video' ? '음질과 화질은 파일 오른쪽 설정에서 고르세요.' : '원본 파일은 그대로 보관됩니다.'}</p>}</> : completed.length > 0 ? <><div className="summary-title summary-success"><Check size={16} />{completed.length}개 파일 변환 완료</div><p className="summary-description">파일 옆의 ‘열기’로 결과를 확인하세요.</p></> : <><div className="summary-title">파일을 추가하면 준비 끝.</div><p className="summary-description">{view === 'pdf' ? 'PDF를 추가하고 새 용지 크기를 고르세요.' : view === 'video' ? 'MP4를 추가하거나 YouTube 링크를 붙여넣으세요.' : '사진과 문서, 여러 개도 한 번에 변환하세요.'}</p></>}
         </div><div className="convert-actions">{state.running ? <button className="button secondary cancel-all" onClick={() => action(() => bridge.cancel())}>전체 취소</button> : <button className="button primary convert-button" disabled={!ready || !visiblePending.length} onClick={() => action(() => bridge.start(visiblePending.map(job => job.id)))}><span>변환 시작</span>{visiblePending.length > 0 ? <span className="button-count">{visiblePending.length}</span> : <ArrowRight size={16} />}</button>}</div></div>
       </footer>
     </main>
 
-    {dragging && <div className="drag-overlay"><div><ArrowDownToLine size={36} strokeWidth={1.5} /><h2>{view === 'pdf' ? '여기에 PDF를 놓으세요' : '여기에 파일을 놓으세요'}</h2><p>{view === 'pdf' ? '새 용지 크기를 고른 뒤 변환할 수 있습니다.' : '사진과 문서를 함께 추가할 수 있어요.'}</p></div></div>}
+    {dragging && <div className="drag-overlay"><div><ArrowDownToLine size={36} strokeWidth={1.5} /><h2>{view === 'pdf' ? '여기에 PDF를 놓으세요' : view === 'video' ? '여기에 MP4를 놓으세요' : '여기에 파일을 놓으세요'}</h2><p>{view === 'pdf' ? '새 용지 크기를 고른 뒤 변환할 수 있습니다.' : view === 'video' ? 'MP4를 MP3로 바꿀 수 있습니다.' : '사진과 문서를 함께 추가할 수 있어요.'}</p></div></div>}
     {message && <div className="notification" role="status"><Info size={17} /><p>{message}</p><button className="icon-button" aria-label="알림 닫기" onClick={() => setMessage('')}><X size={16} /></button></div>}
     {dialog?.type === 'options' && <OptionsDialog job={dialog.job} settings={state.settings} onClose={closeDialog} onSave={options => bridge.updateJob({ id: dialog.job.id, options })} />}
     {dialog?.type === 'settings' && <SettingsDialog settings={state.settings} capabilities={capabilities} onClose={closeDialog} onSave={settings => bridge.saveSettings(settings)} onChooseFolder={() => action(() => bridge.chooseFolder())} />}
     {dialog?.type === 'details' && <Modal title={dialog.job.status === 'failed' ? '변환하지 못했어요' : '변환 안내'} description={dialog.job.name} onClose={closeDialog}><div className="modal-body details-body">{dialog.job.error && <div className="error-details"><CircleAlert size={19} /><p>{dialog.job.error}</p></div>}{dialog.job.warnings.map((warning, index) => <div className="inline-note" key={index}><Info size={17} /><p>{warning}</p></div>)}{dialog.job.outputs.length > 0 && <div className="output-paths"><span className="field-label">저장된 파일</span>{dialog.job.outputs.map(path => <p title={path} key={path}>{path}</p>)}</div>}<p className="field-help">원본 파일은 변경되지 않았습니다.</p></div><div className="modal-footer">{dialog.job.status === 'completed' && <button className="button secondary" onClick={() => action(() => bridge.showInFolder(dialog.job.id))}><FolderOpen size={15} />폴더 열기</button>}<button className="button primary" onClick={closeDialog}>확인</button></div></Modal>}
-    {dialog?.type === 'formats' && <Modal title="어떤 파일을 변환할 수 있나요?" description="파일을 추가하면 가능한 출력 형식만 보여 드립니다." onClose={closeDialog} wide><div className="modal-body formats-body"><div className="format-family"><div className="family-heading"><Image size={19} /><h3>사진</h3></div><p>JPG · PNG · WEBP · AVIF · TIFF · HEIC/HEIF · BMP · GIF · SVG</p><span>사진 크기와 품질 조절, 사진을 PDF로 저장</span></div><div className="format-family"><div className="family-heading"><FileText size={19} /><h3>문서</h3></div><p>HWP · HWPX · DOC · DOCX · RTF · ODT · TXT</p><span>한글 문서와 워드 문서 변환, PDF·문서를 Markdown으로 정리</span></div><div className="format-family"><div className="family-heading"><Scaling size={19} /><h3>PDF</h3></div><p>PDF · A4 · A3 · B4 · B5 · Letter · Legal</p><span>PDF 페이지 크기 변경, 페이지별 사진·텍스트 추출</span></div><div className="format-family"><div className="family-heading"><Files size={19} /><h3>Office</h3></div><p>XLS · XLSX · CSV · PPT · PPTX</p><span>문서의 인쇄 설정을 따라 PDF로 변환</span></div><div className="inline-note"><ShieldCheck size={18} /><p>모든 변환은 이 컴퓨터에서 처리합니다. Office 문서와 PDF → DOCX 변환에는 설치된 Microsoft Office가 필요합니다.</p></div><p className="field-help">HWP 출력은 HWPX 형식으로 제공합니다. PDF로 저장할 때 A3·A4·B4·Letter 등 용지 크기를 고를 수 있습니다. 암호화·배포용 제한 문서와 스캔 PDF의 OCR은 지원하지 않습니다.</p></div><div className="modal-footer"><button className="button primary" onClick={closeDialog}>확인</button></div></Modal>}
+    {dialog?.type === 'formats' && <Modal title="어떤 파일을 변환할 수 있나요?" description="파일을 추가하면 가능한 출력 형식만 보여 드립니다." onClose={closeDialog} wide><div className="modal-body formats-body"><div className="format-family"><div className="family-heading"><Image size={19} /><h3>사진</h3></div><p>JPG · PNG · WEBP · AVIF · TIFF · HEIC/HEIF · BMP · GIF · SVG</p><span>사진 크기와 품질 조절, 사진을 PDF로 저장</span></div><div className="format-family"><div className="family-heading"><FileText size={19} /><h3>문서</h3></div><p>HWP · HWPX · DOC · DOCX · RTF · ODT · TXT</p><span>한글 문서와 워드 문서 변환, PDF·문서를 Markdown으로 정리</span></div><div className="format-family"><div className="family-heading"><Scaling size={19} /><h3>PDF</h3></div><p>PDF · A4 · A3 · B4 · B5 · Letter · Legal</p><span>PDF 페이지 크기 변경, 페이지별 사진·텍스트 추출</span></div><div className="format-family"><div className="family-heading"><Files size={19} /><h3>Office</h3></div><p>XLS · XLSX · CSV · PPT · PPTX</p><span>문서의 인쇄 설정을 따라 PDF로 변환</span></div><div className="format-family"><div className="family-heading"><Clapperboard size={19} /><h3>동영상 · YouTube</h3></div><p>MP4 → MP3 · YouTube 링크 → MP4</p><span>MP3 음질 128·192·320 kbps, YouTube 화질 360p·480p·720p·1080p·최고 화질을 고를 수 있습니다</span></div><div className="inline-note"><ShieldCheck size={18} /><p>모든 변환은 이 컴퓨터에서 처리합니다. Office 문서와 PDF → DOCX 변환에는 설치된 Microsoft Office가 필요합니다. YouTube 영상은 인터넷으로 직접 내려받으며, 처음 사용할 때 필요한 도구를 자동으로 준비합니다.</p></div><p className="field-help">HWP 출력은 HWPX 형식으로 제공합니다. PDF로 저장할 때 A3·A4·B4·Letter 등 용지 크기를 고를 수 있습니다. 암호화·배포용 제한 문서와 스캔 PDF의 OCR은 지원하지 않습니다.</p></div><div className="modal-footer"><button className="button primary" onClick={closeDialog}>확인</button></div></Modal>}
   </div>;
 }

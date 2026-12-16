@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const methods = ['getState', 'chooseFiles', 'addPaths', 'chooseFolder', 'updateJob', 'removeJob', 'start', 'cancel', 'clearCompleted', 'retryFailed', 'openOutput', 'showInFolder', 'getSettings', 'saveSettings', 'clearHistory', 'getCapabilities'];
+const methods = ['getState', 'chooseFiles', 'addPaths', 'addYoutube', 'chooseFolder', 'updateJob', 'removeJob', 'start', 'cancel', 'clearCompleted', 'retryFailed', 'openOutput', 'showInFolder', 'getSettings', 'saveSettings', 'clearHistory', 'getCapabilities'];
 const api = Object.fromEntries(methods.map((method) => [method, (...args) => ipcRenderer.invoke(`forma:${method}`, ...args)]));
 api.subscribe = (listener) => {
   const handler = (_event, state) => listener(state);

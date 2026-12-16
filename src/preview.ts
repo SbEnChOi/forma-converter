@@ -5,7 +5,7 @@ export function createPreviewBridge(): FormaBridge {
   const listeners = new Set<(state: AppState) => void>();
   let state: AppState = {
     jobs: [], history: [], running: false, total: 0, finished: 0,
-    settings: { destination: null, quality: 90, maxWidth: null, maxHeight: null, background: '#ffffff', theme: 'light', combineImages: false, pageSize: 'original' },
+    settings: { destination: null, quality: 90, maxWidth: null, maxHeight: null, background: '#ffffff', theme: 'light', combineImages: false, pageSize: 'original', audioBitrate: 192, videoQuality: '720p' },
   };
   const demo = new URLSearchParams(location.search).has('demo');
   const sample = (): Job[] => [
@@ -20,6 +20,7 @@ export function createPreviewBridge(): FormaBridge {
     async getState() { return structuredClone(state); },
     async chooseFiles() { state.jobs = sample(); emit(); },
     addPaths: desktopOnly,
+    addYoutube: desktopOnly,
     chooseFolder: desktopOnly,
     async updateJob(update) { state.jobs = state.jobs.map(job => job.id === update.id ? { ...job, ...update, options: update.options ?? job.options } : job); emit(); },
     async removeJob(id) { state.jobs = state.jobs.filter(job => job.id !== id); emit(); },
@@ -32,7 +33,7 @@ export function createPreviewBridge(): FormaBridge {
     async getSettings() { return structuredClone(state.settings); },
     async saveSettings(settings) { state.settings = { ...state.settings, ...settings }; emit(); },
     async clearHistory() { state.history = []; emit(); },
-    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.3.0' }; },
+    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.4.0' }; },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     minimize() {}, maximize() {}, close() {},
     droppedPaths() { return []; },

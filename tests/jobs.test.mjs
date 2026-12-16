@@ -80,6 +80,30 @@ test('real worker converts a file with a Korean path', async () => {
   assert.ok((await fs.stat(result.paths[0])).size > 0);
 });
 
+test('YouTube links become MP4 jobs in the downloads folder and learn their title', async () => {
+  const calls = [];
+  const { manager, directory } = await setup(async (input) => { calls.push(input); return { paths: [path.join(directory, '내려받기', 'Forma', '강아지 영상.mp4')], warnings: [] }; });
+  manager.downloadsDir = path.join(directory, 'Downloads');
+  await manager.addYoutube('https://youtu.be/jNQXAC9IVRw?t=5');
+  await manager.addYoutube('https://www.youtube.com/watch?v=jNQXAC9IVRw');
+  await assert.rejects(manager.addYoutube('https://vimeo.com/123'), /YouTube/);
+  assert.equal(manager.jobs.length, 1);
+  const job = manager.jobs[0];
+  assert.equal(job.format, 'mp4');
+  assert.equal(job.url, 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
+  manager.update({ id: job.id, options: { videoQuality: '1080p' } });
+  manager.start(); await manager.runPromise;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, job.url);
+  assert.equal(calls[0].destination, path.join(directory, 'Downloads', 'Forma'));
+  assert.equal(calls[0].options.videoQuality, '1080p');
+  assert.equal(calls[0].toolsDir, manager.userData);
+  assert.equal(job.status, 'completed');
+  assert.equal(job.name, '강아지 영상.mp4');
+  assert.equal(job.extension, 'mp4');
+  await manager.shutdown();
+});
+
 test('editing a failed merged PDF updates every photo on retry', async () => {
   const calls = [];
   const { manager, fixtures } = await setup(async (input) => {

@@ -1,18 +1,20 @@
 # Forma
 
-사진과 문서를 이 컴퓨터에서 변환하는 Windows 앱입니다.
+사진과 문서, 동영상을 이 컴퓨터에서 변환하는 Windows 앱입니다.
 파일을 외부 변환 서버에 올리지 않습니다. 계정과 API 키가 필요하지 않습니다.
+MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 수 있습니다.
 
-> A local Windows file converter for photos, documents, HWP/HWPX, Office, PDF and Markdown.
+> A local Windows file converter for photos, documents, video, HWP/HWPX, Office, PDF and Markdown, plus YouTube video downloads.
 
 ![Forma 화면](docs/screenshot.png)
 
 ## 시작하기
 
-- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.3.0-Setup.exe`를 받아 실행합니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
-- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.3.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
+- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.4.0-Setup.exe`를 받아 실행합니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
+- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.4.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
 - Windows 10/11, 64비트 환경을 지원합니다.
-- 사진, PDF 사진·텍스트 추출, 한글 문서 변환은 앱에 포함된 도구로 작동합니다.
+- 사진, PDF 사진·텍스트 추출, 한글 문서, MP4 → MP3 변환은 앱에 포함된 도구로 작동합니다.
+- YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 사용할 때 필요한 도구(yt-dlp)를 공식 GitHub 릴리스에서 자동으로 내려받아 확인한 뒤 사용합니다.
 - DOC·DOCX·RTF·ODT·TXT의 Office 변환과 PDF→DOCX는 설치된 Microsoft Word를 사용합니다. DOCX·TXT→MD와 DOCX→HWPX, HWP·HWPX·PDF→MD는 Word 없이도 작동합니다.
 - 엑셀 문서는 Microsoft Excel, 프레젠테이션 문서는 Microsoft PowerPoint가 필요합니다. 앱이 설치 여부를 확인해 가능한 출력만 표시합니다.
 
@@ -51,6 +53,24 @@ A4 PDF를 B4·A3 등으로 바꿀 때는 사이드바의 **PDF 크기** 탭을 �
 원본 PDF는 수정하지 않고 새 PDF를 만듭니다. 페이지 수와 방향을 유지하며 내용의 비율을 지켜 선택한 용지에 맞춥니다.
 이 과정에서 PDF 링크·주석은 결과에서 빠질 수 있고, 스캔 PDF의 OCR은 지원하지 않습니다.
 
+## 동영상과 YouTube
+
+![동영상 탭](docs/video.png)
+
+사이드바의 **동영상** 탭에서 두 가지를 할 수 있습니다.
+
+1. **MP4 → MP3**: MP4 파일을 끌어놓거나 추가하고, 파일 오른쪽 설정에서 음질을 고릅니다. 소리만 꺼내 MP3로 저장하며 영상은 결과에 포함되지 않습니다.
+2. **YouTube → MP4**: 목록 위 링크 칸에 YouTube 영상 주소(`youtube.com/watch?v=…`, `youtu.be/…`, Shorts)를 붙여넣고 **링크 추가**를 누릅니다. 설정에서 화질을 고른 뒤 **변환 시작**을 누르면 MP4로 저장합니다.
+
+음질은 `128 kbps`(가벼운 파일), `192 kbps`(균형, 기본값), `320 kbps`(최고 음질) 중에서 고릅니다.
+화질은 `360p`, `480p`, `720p`(기본값), `1080p`, `최고 화질` 중에서 고릅니다.
+YouTube 영상은 고른 화질보다 높지 않은 영상 중 H.264·AAC를 우선으로 받고, 그런 영상이 없으면 가능한 다른 형식을 MP4로 담습니다.
+완료되면 영상 제목이 파일 이름이 됩니다.
+
+YouTube 결과는 저장 위치를 따로 고르지 않으면 `내려받기\Forma` 폴더에 저장하고, MP4 → MP3 결과는 원본 옆의 `변환된 파일` 폴더에 저장합니다.
+YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 한 번은 yt-dlp 도구를 내려받느라 시간이 조금 더 걸립니다.
+비공개 영상, 로그인이 필요한 영상, 연령 제한 영상은 받지 못할 수 있습니다.
+
 ## 지원 형식
 
 | 입력 | 출력 |
@@ -63,6 +83,8 @@ A4 PDF를 B4·A3 등으로 바꿀 때는 사이드바의 **PDF 크기** 탭을 �
 | XLS, XLSX, CSV | PDF, XLSX, CSV — 원본과 같은 출력 제외 |
 | PPT, PPTX | PDF, PPTX, 페이지별 PNG/JPG — 원본과 같은 출력 제외 |
 | PDF | PDF(용지 크기 변경), 페이지별 PNG/JPG, TXT, DOCX, MD |
+| MP4 | MP3 — 128·192·320 kbps |
+| YouTube 영상 링크 | MP4 — 360p·480p·720p·1080p·최고 화질 |
 
 암호가 걸린 문서와 배포용 제한 파일은 지원하지 않습니다.
 스캔한 PDF의 문자 인식(OCR)은 포함하지 않습니다. 스캔 PDF도 사진으로 추출할 수 있습니다.
@@ -77,12 +99,13 @@ MD는 제목·굵게/기울임·목록·링크·표를 Markdown 문법으로 옮
 PDF로 저장할 때 A3·A4·A5·B4·B5·Letter·Legal 중에서 용지를 고를 수 있습니다. 원본 페이지 방향을 유지하고 내용의 비율을 지킨 채 선택한 용지에 맞추며, 이 과정에서 PDF 링크·주석은 결과에서 빠질 수 있습니다.
 PDF→PDF는 페이지 수와 검색 가능한 글자를 유지하면서 용지만 바꿉니다. 원본 파일은 변경되지 않습니다.
 
-한 번에 500개까지 파일을 추가할 수 있습니다. 사진 입력은 파일당 512MB, 문서는 256MB까지 처리합니다.
+한 번에 500개까지 파일을 추가할 수 있습니다. 사진 입력은 파일당 512MB, 동영상은 2GB, 문서는 256MB까지 처리합니다.
 Office 작업이 2분 안에 끝나지 않으면 해당 파일만 중단하고 원인을 안내합니다.
 
 ## 개발과 검사
 
 Node.js 22.13 이상이 필요합니다. 아래 작업은 `forma-converter` 폴더에서 실행합니다.
+`npm ci`를 처음 실행하면 `ffmpeg-static`이 MP4 → MP3 변환에 쓰는 FFmpeg 실행 파일을 함께 내려받습니다.
 
 ```powershell
 npm ci
@@ -102,9 +125,12 @@ npm run package
 `test:app`은 별도의 시험 프로필에서 실제 Windows 앱을 열어 검사합니다.
 Office 검사는 원본 사본을 사용하며, 앱이 연 문서와 자신이 만든 Office 인스턴스만 정리합니다.
 시험 결과와 화면은 `output`에 저장합니다. 배포 앱에는 시험용 데이터가 포함되지 않습니다.
+실제 YouTube 내려받기 검사는 `FORMA_YTDLP`에 yt-dlp 실행 파일 경로를, `FORMA_YTDLP_TEST_URL`에 YouTube 주소를 지정하면 함께 실행하고, 지정하지 않으면 건너뜁니다.
 
 HWP·HWPX에는 `@rhwp/core`와 vendored HanDoc 코드를 사용합니다.
 HanDoc에는 이미지 참조와 색상 해석을 보완한 작은 수정이 있습니다. 원본 버전은 `vendor/handoc/UPSTREAM_COMMIT`에 기록했습니다.
+MP4 → MP3 변환에는 `ffmpeg-static`에 포함된 FFmpeg(GPL v3)을 사용합니다.
+YouTube 영상 받기에는 yt-dlp(Unlicense)를 사용하며, 앱에 포함하지 않고 처음 사용할 때 공식 GitHub 릴리스에서 내려받아 SHA-256으로 확인합니다.
 Apple 스타일 화면은 설치한 `emilkowalski/skills`의 `apple-design`과 `emil-design-eng` 지침을 반영했습니다.
 
 ## 오픈소스

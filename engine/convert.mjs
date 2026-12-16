@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { getFormatInfo, normalizeOptions } from './catalog.mjs';
 import { checkCancelled, commitResults, makeStage, removeStage, safeStem } from './files.mjs';
+import { convertMp3, convertYoutube, parseYoutubeUrl } from './media.mjs';
 import { convertImage, imagesToPdf } from './images.mjs';
 import { convertPdf } from './pdf.mjs';
 import { convertHangul } from './hangul.mjs';
@@ -16,7 +18,7 @@ async function verifySource(source) {
   const stat = await fs.stat(source);
   if (!stat.isFile()) throw new Error('폴더 대신 파일을 선택해 주세요.');
   if (!stat.size) throw new Error('파일이 비어 있습니다. 원본을 확인해 주세요.');
-  const limit = info.category === 'image' ? 512 : 256;
+  const limit = info.category === 'image' ? 512 : info.category === 'video' ? 2048 : 256;
   if (stat.size > limit * 1024 * 1024) throw new Error(`${limit}MB 이하의 파일을 선택해 주세요.`);
   return info;
 }
@@ -24,16 +26,23 @@ async function verifySource(source) {
 export async function convertFile(input, onProgress) {
   const { source, format, signal } = input;
   checkCancelled(signal);
-  const info = await verifySource(source);
-  if (!info.outputs.includes(format)) throw new Error('선택한 파일에서 지원하지 않는 출력 형식입니다.');
+  const youtube = input.url != null;
+  let info;
+  if (youtube) {
+    if (format !== 'mp4' || !parseYoutubeUrl(input.url)) throw new Error('YouTube 영상 설정을 확인해 주세요.');
+  } else {
+    info = await verifySource(source);
+    if (!info.outputs.includes(format)) throw new Error('선택한 파일에서 지원하지 않는 출력 형식입니다.');
+  }
   const options = normalizeOptions(input.options);
-  const destination = input.destination || path.join(path.dirname(source), '변환된 파일');
+  const destination = input.destination || (youtube ? path.join(os.homedir(), 'Downloads', 'Forma') : path.join(path.dirname(source), '변환된 파일'));
   if (!path.isAbsolute(destination)) throw new Error('저장 폴더를 다시 선택해 주세요.');
   const stage = await makeStage();
   try {
     onProgress?.('변환 중');
     let result;
-    if (Array.isArray(input.sources) && input.sources.length > 1) {
+    if (youtube) result = await convertYoutube(input.url, options, stage, signal, onProgress, { toolsDir: input.toolsDir });
+    else if (Array.isArray(input.sources) && input.sources.length > 1) {
       if (format !== 'pdf' || input.sources.length > 500) throw new Error('사진 묶기 설정을 확인해 주세요.');
       for (const file of input.sources) {
         const sourceInfo = await verifySource(file);
@@ -41,6 +50,7 @@ export async function convertFile(input, onProgress) {
       }
       result = await imagesToPdf(input.sources, options, stage, signal, onProgress, input.sourceOptions?.map(normalizeOptions));
     } else if (info.category === 'image') result = await convertImage(source, format, options, stage, signal);
+    else if (info.category === 'video') result = await convertMp3(source, options, stage, signal, onProgress);
     else if (['hwp', 'hwpx'].includes(info.extension) || (info.extension === 'docx' && format === 'hwpx')) result = await convertHangul(source, format, options, stage, signal, onProgress);
     else if (info.extension === 'pdf' && format !== 'docx') result = await convertPdf(source, format, options, stage, signal, onProgress);
     else if (format === 'md' && info.extension === 'docx') result = await convertDocxToMarkdown(source, stage, signal, onProgress);

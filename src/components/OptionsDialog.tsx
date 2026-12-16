@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Info } from 'lucide-react';
-import type { ConversionOptions, Job, PageSize, Settings } from '../types';
-import { displayError, displayFormat, pageSizeOptions } from '../utils';
+import type { AudioBitrate, ConversionOptions, Job, PageSize, Settings, VideoQuality } from '../types';
+import { audioBitrateOptions, displayError, displayFormat, pageSizeOptions, videoQualityOptions } from '../utils';
 import Modal from './Modal';
 
 export default function OptionsDialog({ job, settings, onClose, onSave }: {
@@ -16,9 +16,14 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
   const [background, setBackground] = useState(job.options.background ?? settings.background);
   const [pages, setPages] = useState(job.options.pages ?? '');
   const [pageSize, setPageSize] = useState<PageSize>(job.options.pageSize ?? settings.pageSize);
+  const [audioBitrate, setAudioBitrate] = useState<AudioBitrate>(job.options.audioBitrate ?? settings.audioBitrate);
+  const [videoQuality, setVideoQuality] = useState<VideoQuality>(job.options.videoQuality ?? settings.videoQuality);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const image = job.category === 'image';
+  const video = job.category === 'video';
+  const youtube = video && Boolean(job.url);
+  const audio = video && !youtube;
   const pdf = job.category === 'pdf' && ['png', 'jpg', 'jpeg', 'txt', 'md'].includes(job.format);
   const pdfOutput = job.format === 'pdf';
 
@@ -26,7 +31,7 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
     event.preventDefault();
     setSaving(true);
     try {
-      await onSave({ quality, maxWidth: width ? Number(width) : undefined, maxHeight: height ? Number(height) : undefined, background, pages: pages.trim(), pageSize });
+      await onSave({ quality, maxWidth: width ? Number(width) : undefined, maxHeight: height ? Number(height) : undefined, background, pages: pages.trim(), pageSize, audioBitrate, videoQuality });
       onClose();
     } catch (failure) { setError(displayError(failure)); } finally { setSaving(false); }
   }
@@ -59,8 +64,19 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
           <p className="field-help">원본 방향을 유지하고, 내용의 비율을 지키며 선택한 용지에 맞춥니다.</p>
         </div>}
         {pdf && <div className="setting-field"><label htmlFor="pdf-pages">변환할 페이지</label><input id="pdf-pages" type="text" inputMode="text" pattern="[0-9,\-\s]*" placeholder="전체 페이지" value={pages} onChange={event => setPages(event.target.value)} autoComplete="off" /><p className="field-help">예: 1-3, 5, 8-10 · 비워 두면 모든 페이지를 변환합니다.</p></div>}
-        {!image && <div className="inline-note"><Info size={17} /><p>{job.category === 'pdf' ? '스캔한 PDF의 문자를 인식하는 OCR은 지원하지 않습니다. 사진 추출은 스캔한 PDF에서도 사용할 수 있습니다.' : ['hwp', 'hwpx'].includes(job.extension.replace(/^\./, '').toLowerCase()) ? '복잡한 표·수식·특수 글꼴은 원본과 다를 수 있습니다. 변환 후 결과를 열어 확인해 주세요.' : '문서의 서식과 인쇄 설정을 기준으로 변환합니다. 설치된 글꼴에 따라 결과가 달라질 수 있습니다.'}</p></div>}
-        {!image && !pdf && !pdfOutput && <p className="quiet-paragraph">이 형식은 추가 설정 없이 변환할 수 있습니다.</p>}
+        {audio && <div className="setting-field">
+          <label htmlFor="audio-bitrate">MP3 음질</label>
+          <div className="select-wrap"><select id="audio-bitrate" value={audioBitrate} onChange={event => setAudioBitrate(Number(event.target.value) as AudioBitrate)}>{audioBitrateOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+          <p className="field-help">숫자가 높을수록 소리가 선명하고 파일이 커집니다. 영상은 결과에 포함되지 않습니다.</p>
+        </div>}
+        {youtube && <div className="setting-field">
+          <label htmlFor="video-quality">YouTube 화질</label>
+          <div className="select-wrap"><select id="video-quality" value={videoQuality} onChange={event => setVideoQuality(event.target.value as VideoQuality)}>{videoQualityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
+          <p className="field-help">고른 화질보다 높지 않은 영상을 MP4로 저장합니다. ‘최고 화질’은 원본에서 가장 높은 화질을 받습니다.</p>
+        </div>}
+        {youtube && <div className="inline-note"><Info size={16} /><p>인터넷 연결로 YouTube에서 영상을 내려받습니다. 처음 한 번은 필요한 도구를 준비하느라 조금 더 걸립니다.</p></div>}
+        {!image && !video && <div className="inline-note"><Info size={17} /><p>{job.category === 'pdf' ? '스캔한 PDF의 문자를 인식하는 OCR은 지원하지 않습니다. 사진 추출은 스캔한 PDF에서도 사용할 수 있습니다.' : ['hwp', 'hwpx'].includes(job.extension.replace(/^\./, '').toLowerCase()) ? '복잡한 표·수식·특수 글꼴은 원본과 다를 수 있습니다. 변환 후 결과를 열어 확인해 주세요.' : '문서의 서식과 인쇄 설정을 기준으로 변환합니다. 설치된 글꼴에 따라 결과가 달라질 수 있습니다.'}</p></div>}
+        {!image && !video && !pdf && !pdfOutput && <p className="quiet-paragraph">이 형식은 추가 설정 없이 변환할 수 있습니다.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
       <div className="modal-footer"><button className="button secondary" type="button" onClick={onClose}>취소</button><button className="button primary" type="submit" disabled={saving}>{saving ? '저장 중…' : '설정 적용'}</button></div>

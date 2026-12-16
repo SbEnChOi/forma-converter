@@ -109,6 +109,13 @@ button { touch-action: manipulation; }
 .icon-button:disabled { opacity: .3; }
 .text-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 2px; border: 0; background: transparent; color: var(--secondary); font-size: 10.5px; white-space: nowrap; border-radius: 5px; }
 .workspace { min-height: 0; flex: 1; display: flex; position: relative; }
+.workspace.is-video { flex-direction: column; }
+.youtube-form { flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 8px 32px 0; }
+.youtube-input { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: #95a0b1; box-shadow: 0 1px 2px #1c325908; cursor: text; }
+.youtube-input:focus-within { outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); outline-offset: 1px; }
+.youtube-input svg { flex-shrink: 0; }
+.youtube-input input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 11.5px; outline: none; }
+.youtube-input input:focus-visible { outline: none; }
 .empty-workspace { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 8px 34px 25px; }
 .drop-zone { width: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; min-height: 270px; height: clamp(270px, 43vh, 341px); border: 1.5px dashed #cdd9eb; border-radius: 17px; color: var(--text); background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 94%, transparent), color-mix(in srgb, var(--subtle) 35%, var(--surface))); padding: 18px 18px 24px; }
 .drop-zone h2 { font-size: 18px; line-height: 1.4; font-weight: 620; letter-spacing: -.035em; margin: 10px 0 7px; }
@@ -146,6 +153,7 @@ button { touch-action: manipulation; }
 .file-icon.category-pdf { background: #fff1f0; border-color: #f4dedc; color: #d67b74; }
 .file-icon.category-spreadsheet { background: #edf6f0; border-color: #deebe3; color: #67a184; }
 .file-icon.category-presentation { background: #fff4eb; border-color: #f3e5da; color: #cb9776; }
+.file-icon.category-video { background: #f1f0fe; border-color: #e3e0f7; color: #8375d6; }
 .file-icon img { width: 100%; height: 100%; object-fit: cover; }
 .file-info { min-width: 0; }
 .file-name { display: flex; min-width: 0; font-size: 12px; font-weight: 550; color: var(--text); line-height: 1.6; }
@@ -312,6 +320,7 @@ input::placeholder { color: #a0a9b8; opacity: 1; }
 :root[data-theme="dark"] .file-icon.category-pdf { background: #473334; border-color: #594143; }
 :root[data-theme="dark"] .file-icon.category-spreadsheet { background: #2c4038; border-color: #3b5146; }
 :root[data-theme="dark"] .file-icon.category-presentation { background: #463a30; border-color: #55473c; }
+:root[data-theme="dark"] .file-icon.category-video { background: #363254; border-color: #464067; }
 :root[data-theme="dark"] .mini-drop { border-color: #3d4b60; }
 :root[data-theme="dark"] .nav-item.active { color: #98bfff; }
 :root[data-theme="dark"] .modal::backdrop { background: #050a1460; }
@@ -327,6 +336,7 @@ input::placeholder { color: #a0a9b8; opacity: 1; }
   .page-header { padding-inline: 27px; }
   .empty-workspace { padding-inline: 27px; }
   .populated-workspace { padding-inline: 25px; }
+  .youtube-form { padding-inline: 25px; }
   .conversion-footer { padding-inline: 25px; }
   .job-row { grid-template-columns: 35px minmax(0, 1fr) 86px 66px 58px; gap: 9px; padding: 14px 12px; min-height: 80px; }
   .file-icon { width: 35px; height: 40px; }
@@ -385,6 +395,7 @@ input::placeholder { color: #a0a9b8; opacity: 1; }
   .page-header { padding-inline: 20px; }
   .empty-workspace { padding-inline: 20px; }
   .populated-workspace { padding-inline: 18px; }
+  .youtube-form { padding-inline: 18px; }
   .conversion-footer { padding-inline: 18px; }
   .job-row { grid-template-columns: 30px minmax(0, 1fr) 63px 53px; gap: 8px; padding-inline: 10px; }
   .file-icon { width: 30px; height: 35px; }

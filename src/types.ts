@@ -1,6 +1,8 @@
-export type Category = 'image' | 'document' | 'spreadsheet' | 'presentation' | 'pdf';
+export type Category = 'image' | 'document' | 'spreadsheet' | 'presentation' | 'pdf' | 'video';
 export type JobStatus = 'pending' | 'processing' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
 export type PageSize = 'original' | 'a3' | 'a4' | 'a5' | 'b4' | 'b5' | 'letter' | 'legal';
+export type AudioBitrate = 128 | 192 | 320;
+export type VideoQuality = '360p' | '480p' | '720p' | '1080p' | 'best';
 
 export interface ConversionOptions {
   quality?: number;
@@ -9,6 +11,8 @@ export interface ConversionOptions {
   background?: string;
   pages?: string;
   pageSize?: PageSize;
+  audioBitrate?: AudioBitrate;
+  videoQuality?: VideoQuality;
 }
 
 export interface Settings {
@@ -20,11 +24,14 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   combineImages: boolean;
   pageSize: PageSize;
+  audioBitrate: AudioBitrate;
+  videoQuality: VideoQuality;
 }
 
 export interface Job {
   id: string;
   source: string;
+  url?: string;
   name: string;
   extension: string;
   category: Category;
@@ -63,6 +70,7 @@ export interface FormaBridge {
   getState(): Promise<AppState>;
   chooseFiles(preferredFormat?: string): Promise<void>;
   addPaths(paths: string[], preferredFormat?: string): Promise<void>;
+  addYoutube(url: string): Promise<void>;
   chooseFolder(): Promise<void>;
   updateJob(update: { id: string; format?: string; options?: ConversionOptions }): Promise<void>;
   removeJob(id: string): Promise<void>;

@@ -39,7 +39,7 @@ function jobFor(id) {
 async function validOutput(id) {
   const job = jobFor(id);
   const target = job.outputs[0];
-  if (!path.isAbsolute(target) || !['jpg', 'png', 'webp', 'avif', 'tiff', 'pdf', 'docx', 'hwpx', 'txt', 'html', 'md', 'xlsx', 'csv', 'pptx'].includes(path.extname(target).slice(1).toLowerCase())) throw new Error('결과 파일 경로를 확인해 주세요.');
+  if (!path.isAbsolute(target) || !['jpg', 'png', 'webp', 'avif', 'tiff', 'pdf', 'docx', 'hwpx', 'txt', 'html', 'md', 'xlsx', 'csv', 'pptx', 'mp3', 'mp4'].includes(path.extname(target).slice(1).toLowerCase())) throw new Error('결과 파일 경로를 확인해 주세요.');
   try { if (!(await fs.stat(target)).isFile()) throw new Error(); }
   catch { throw new Error('결과 파일을 찾지 못했습니다. 이동하거나 삭제되었는지 확인해 주세요.'); }
   return { job, target };
@@ -58,11 +58,12 @@ function registerApi() {
         properties: ['openFile', 'multiSelections'],
         filters: pdfOnly
           ? [{ name: 'PDF', extensions: ['pdf'] }]
-          : [{ name: '사진과 문서', extensions: supportedExtensions }, { name: '모든 파일', extensions: ['*'] }],
+          : [{ name: '지원하는 파일', extensions: supportedExtensions }, { name: '모든 파일', extensions: ['*'] }],
       });
       if (!result.canceled) await manager.add(result.filePaths, preferredFormat);
     },
     addPaths: (paths, preferredFormat) => manager.add(paths, preferredFormat),
+    addYoutube: (url) => manager.addYoutube(url),
     chooseFolder: async () => {
       const result = await dialog.showOpenDialog(window, { title: '변환 결과 저장 폴더', buttonLabel: '이 폴더에 저장', properties: ['openDirectory', 'createDirectory'], ...(manager.settings.destination ? { defaultPath: manager.settings.destination } : {}) });
       if (!result.canceled) manager.saveSettings({ destination: result.filePaths[0] });
@@ -138,7 +139,7 @@ else {
       callback({ cancel: !allowed });
     });
     capabilities = await getCapabilities();
-    manager = new JobManager({ userData: app.getPath('userData'), capabilities });
+    manager = new JobManager({ userData: app.getPath('userData'), capabilities, downloadsDir: app.getPath('downloads') });
     await manager.initialize();
     manager.on('diagnostic', (error) => { void log(error); });
     registerApi();

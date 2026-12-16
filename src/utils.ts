@@ -1,4 +1,4 @@
-import type { PageSize } from './types';
+import type { AudioBitrate, PageSize, VideoQuality } from './types';
 
 export const pageSizeOptions: Array<{ value: PageSize; label: string }> = [
   { value: 'original', label: '원본 유지' },
@@ -9,6 +9,20 @@ export const pageSizeOptions: Array<{ value: PageSize; label: string }> = [
   { value: 'a5', label: 'A5 · 148 × 210 mm' },
   { value: 'letter', label: 'Letter · 216 × 279 mm' },
   { value: 'legal', label: 'Legal · 216 × 356 mm' },
+];
+
+export const audioBitrateOptions: Array<{ value: AudioBitrate; label: string }> = [
+  { value: 128, label: '128 kbps · 가벼운 파일' },
+  { value: 192, label: '192 kbps · 균형' },
+  { value: 320, label: '320 kbps · 최고 음질' },
+];
+
+export const videoQualityOptions: Array<{ value: VideoQuality; label: string }> = [
+  { value: '360p', label: '360p · 가장 가볍게' },
+  { value: '480p', label: '480p · 보통' },
+  { value: '720p', label: '720p · HD' },
+  { value: '1080p', label: '1080p · Full HD' },
+  { value: 'best', label: '최고 화질 · 원본 최대' },
 ];
 
 export function formatBytes(bytes: number) {
@@ -26,6 +40,11 @@ export function displayFormat(format: string) {
 export function displayPageSize(value?: string) {
   if (!value || value === 'original') return '';
   return pageSizeOptions.find(option => option.value === value)?.label.split(' · ')[0] ?? value.toUpperCase();
+}
+
+export function displayVideoQuality(value?: string) {
+  if (!value) return '';
+  return videoQualityOptions.find(option => option.value === value)?.label.split(' · ')[0] ?? value.toUpperCase();
 }
 
 export function splitName(name: string) {

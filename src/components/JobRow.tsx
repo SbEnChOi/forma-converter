@@ -1,6 +1,6 @@
-import { ArrowRight, Check, CircleAlert, FileSpreadsheet, FileText, FolderOpen, Image, Info, LoaderCircle, Presentation, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, Clapperboard, FileSpreadsheet, FileText, FolderOpen, Image, Info, LoaderCircle, Presentation, SlidersHorizontal, X } from 'lucide-react';
 import type { FormaBridge, Job } from '../types';
-import { displayFormat, displayPageSize, formatBytes, formatDate, splitName } from '../utils';
+import { displayFormat, displayPageSize, displayVideoQuality, formatBytes, formatDate, splitName } from '../utils';
 
 export default function JobRow({ job, history = false, bridge, onOptions, onDetails, onAction }: {
   job: Job;
@@ -16,7 +16,7 @@ export default function JobRow({ job, history = false, bridge, onOptions, onDeta
   const nameTail = nameCharacters.length > 36 ? nameCharacters.slice(-10).join('') : '';
   const busy = job.status === 'processing' || job.status === 'cancelling';
   const editable = !history && ['pending', 'failed', 'cancelled'].includes(job.status);
-  const Icon = job.category === 'image' ? Image : job.category === 'spreadsheet' ? FileSpreadsheet : job.category === 'presentation' ? Presentation : FileText;
+  const Icon = job.category === 'image' ? Image : job.category === 'video' ? Clapperboard : job.category === 'spreadsheet' ? FileSpreadsheet : job.category === 'presentation' ? Presentation : FileText;
   const status = {
     pending: '준비됨', processing: job.phase || '변환 중', cancelling: '취소 중',
     completed: '완료', failed: '변환 실패', cancelled: '취소됨',
@@ -28,7 +28,9 @@ export default function JobRow({ job, history = false, bridge, onOptions, onDeta
     </div>
     <div className="file-info">
       <div className="file-name" title={job.name}><span className="file-stem">{namePrefix}</span>{nameTail && <span className="file-tail">{nameTail}</span>}<span className="file-extension">{extension}</span></div>
-      <div className="file-meta"><span>{displayFormat(job.extension)}</span><span className="meta-dot">·</span><span>{formatBytes(job.size)}</span>
+      <div className="file-meta">{job.url ? <><span>YouTube</span><span className="meta-dot">·</span><span>{displayFormat(job.format)}</span></> : <><span>{displayFormat(job.extension)}</span><span className="meta-dot">·</span><span>{formatBytes(job.size)}</span></>}
+        {job.format === 'mp3' && job.options.audioBitrate && <><span className="meta-dot">·</span><span>{job.options.audioBitrate} kbps</span></>}
+        {job.url && job.options.videoQuality && <><span className="meta-dot">·</span><span>{displayVideoQuality(job.options.videoQuality)}</span></>}
         {job.format === 'pdf' && job.options.pageSize && job.options.pageSize !== 'original' && <><span className="meta-dot">·</span><span>{displayPageSize(job.options.pageSize)} 용지</span></>}
         {history && job.completedAt && <><span className="meta-dot">·</span><span>{formatDate(job.completedAt)}</span></>}
         {job.sourceCount && job.sourceCount > 1 ? <><span className="meta-dot">·</span><span>{job.sourceCount}개 파일</span></> : null}
