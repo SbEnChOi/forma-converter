@@ -75,10 +75,6 @@ export function normalizeOptions(value = {}) {
     if (!videoQualityValues.includes(value.videoQuality)) throw new Error('YouTube 화질을 확인해 주세요.');
     options.videoQuality = value.videoQuality;
   }
-  if (value.cookiesFile != null && value.cookiesFile !== '') {
-    if (typeof value.cookiesFile !== 'string' || value.cookiesFile.length > 1000 || !path.isAbsolute(value.cookiesFile)) throw new Error('로그인 쿠키 파일을 다시 선택해 주세요.');
-    options.cookiesFile = value.cookiesFile;
-  }
   return options;
 }
 

@@ -19,8 +19,6 @@ await fs.writeFile(broken, 'broken image');
 const pdfCopy = path.join(path.dirname(fixtures.pdf), '크기 변경할 PDF.pdf');
 await fs.copyFile(fixtures.pdf, pdfCopy);
 const video = await createVideoFixture(path.join(path.dirname(fixtures.photo), '짧은 영상.mp4'));
-const cookies = path.join(path.dirname(video), 'cookies.txt');
-await fs.writeFile(cookies, '# Netscape HTTP Cookie File\n');
 const destination = path.join(output, '변환 결과');
 await fs.mkdir(destination);
 
@@ -115,16 +113,8 @@ try {
   assert.equal(youtubeJob.category, 'video');
   await page.getByRole('button', { name: `${youtubeJob.name} 변환 설정`, exact: true }).click();
   await page.getByLabel('YouTube 화질').selectOption('1080p');
-  assert.equal(await page.locator('#cookie-file').count(), 1, 'YouTube options must offer a cookies.txt picker');
   await page.getByRole('button', { name: '설정 적용', exact: true }).click();
-  await page.evaluate(({ id, cookiesFile }) => window.forma.updateJob({ id, options: { cookiesFile } }), { id: youtubeJob.id, cookiesFile: cookies });
-  await page.getByRole('button', { name: `${youtubeJob.name} 변환 설정`, exact: true }).click();
-  await page.getByText('cookies.txt', { exact: true }).waitFor();
-  await page.getByRole('button', { name: '설정 적용', exact: true }).click();
-  const youtubeReady = await waitForState(page, (snapshot) => {
-    const job = snapshot.jobs.find((entry) => entry.url);
-    return job?.options.videoQuality === '1080p' && job?.options.cookiesFile === cookies;
-  }, 'YouTube quality');
+  const youtubeReady = await waitForState(page, (snapshot) => snapshot.jobs.find((job) => job.url)?.options.videoQuality === '1080p', 'YouTube quality');
   assert.equal(youtubeReady.jobs.find((job) => job.url).url, 'https://www.youtube.com/watch?v=jNQXAC9IVRw');
   await page.screenshot({ path: path.join(output, '02b-video-and-youtube.png') });
   await page.evaluate((id) => window.forma.removeJob(id), youtubeJob.id);

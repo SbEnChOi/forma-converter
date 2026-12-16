@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Info, Upload } from 'lucide-react';
+import { Info } from 'lucide-react';
 import type { AudioBitrate, ConversionOptions, Job, PageSize, Settings, VideoQuality } from '../types';
 import { audioBitrateOptions, displayError, displayFormat, pageSizeOptions, videoQualityOptions } from '../utils';
 import Modal from './Modal';
@@ -18,7 +18,6 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
   const [pageSize, setPageSize] = useState<PageSize>(job.options.pageSize ?? settings.pageSize);
   const [audioBitrate, setAudioBitrate] = useState<AudioBitrate>(job.options.audioBitrate ?? settings.audioBitrate);
   const [videoQuality, setVideoQuality] = useState<VideoQuality>(job.options.videoQuality ?? settings.videoQuality);
-  const [cookiesFile, setCookiesFile] = useState(job.options.cookiesFile ?? '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const image = job.category === 'image';
@@ -32,7 +31,7 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
     event.preventDefault();
     setSaving(true);
     try {
-      await onSave({ quality, maxWidth: width ? Number(width) : undefined, maxHeight: height ? Number(height) : undefined, background, pages: pages.trim(), pageSize, audioBitrate, videoQuality, cookiesFile: cookiesFile.trim() });
+      await onSave({ quality, maxWidth: width ? Number(width) : undefined, maxHeight: height ? Number(height) : undefined, background, pages: pages.trim(), pageSize, audioBitrate, videoQuality });
       onClose();
     } catch (failure) { setError(displayError(failure)); } finally { setSaving(false); }
   }
@@ -76,20 +75,6 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
           <p className="field-help">고른 화질보다 높지 않은 영상을 MP4로 저장합니다. ‘최고 화질’은 원본에서 가장 높은 화질을 받습니다.</p>
         </div>}
         {youtube && <div className="inline-note"><Info size={16} /><p>인터넷 연결로 YouTube에서 영상을 내려받습니다. 처음 한 번은 필요한 도구를 준비하느라 조금 더 걸립니다.</p></div>}
-        {youtube && <div className="setting-field">
-          <span className="field-label">로그인 쿠키 파일 (선택)</span>
-          <div className="cookie-row">
-            <input id="cookie-file" className="sr-only" type="file" accept=".txt,text/plain" onChange={event => {
-              const file = event.target.files?.[0];
-              if (file) { const [picked] = window.forma.droppedPaths([file]); if (picked) setCookiesFile(picked); }
-              event.target.value = '';
-            }} />
-            <label htmlFor="cookie-file" className="cookie-pick"><Upload size={14} />파일 선택</label>
-            <span className="cookie-name" title={cookiesFile || undefined}>{cookiesFile ? cookiesFile.split(/[\\/]/).pop() : '선택 안 함'}</span>
-            {cookiesFile && <button type="button" className="text-button" onClick={() => setCookiesFile('')}>지우기</button>}
-          </div>
-          <p className="field-help">비공개·연령 제한 등 로그인이 필요한 영상은 YouTube에 로그인한 브라우저에서 내보낸 cookies.txt(Netscape 형식)로 받을 수 있습니다. 쿠키는 이 컴퓨터에서만 읽습니다.</p>
-        </div>}
         {!image && !video && <div className="inline-note"><Info size={17} /><p>{job.category === 'pdf' ? '스캔한 PDF의 문자를 인식하는 OCR은 지원하지 않습니다. 사진 추출은 스캔한 PDF에서도 사용할 수 있습니다.' : ['hwp', 'hwpx'].includes(job.extension.replace(/^\./, '').toLowerCase()) ? '복잡한 표·수식·특수 글꼴은 원본과 다를 수 있습니다. 변환 후 결과를 열어 확인해 주세요.' : '문서의 서식과 인쇄 설정을 기준으로 변환합니다. 설치된 글꼴에 따라 결과가 달라질 수 있습니다.'}</p></div>}
         {!image && !video && !pdf && !pdfOutput && <p className="quiet-paragraph">이 형식은 추가 설정 없이 변환할 수 있습니다.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}

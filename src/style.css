@@ -116,11 +116,6 @@ button { touch-action: manipulation; }
 .youtube-input svg { flex-shrink: 0; }
 .youtube-input input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 11.5px; outline: none; }
 .youtube-input input:focus-visible { outline: none; }
-.cookie-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cookie-pick { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font-size: 10.5px; font-weight: 550; cursor: pointer; }
-.cookie-pick:hover { background: var(--subtle); }
-.cookie-row input:focus-visible + .cookie-pick { outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); outline-offset: 1px; }
-.cookie-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); font-size: 10.5px; }
 .empty-workspace { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 8px 34px 25px; }
 .drop-zone { width: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; min-height: 270px; height: clamp(270px, 43vh, 341px); border: 1.5px dashed #cdd9eb; border-radius: 17px; color: var(--text); background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 94%, transparent), color-mix(in srgb, var(--subtle) 35%, var(--surface))); padding: 18px 18px 24px; }
 .drop-zone h2 { font-size: 18px; line-height: 1.4; font-weight: 620; letter-spacing: -.035em; margin: 10px 0 7px; }

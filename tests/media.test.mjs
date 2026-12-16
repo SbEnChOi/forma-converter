@@ -50,18 +50,6 @@ test('MP4 input offers MP3 and validates audio and video quality choices', () =>
   assert.deepEqual(normalizeOptions({ audioBitrate: 320, videoQuality: '1080p' }), { audioBitrate: 320, videoQuality: '1080p' });
   assert.throws(() => normalizeOptions({ audioBitrate: 96 }), /음질/);
   assert.throws(() => normalizeOptions({ videoQuality: '8k' }), /화질/);
-  const cookiesFile = path.join(directory, 'cookies.txt');
-  assert.deepEqual(normalizeOptions({ cookiesFile }), { cookiesFile });
-  assert.deepEqual(normalizeOptions({ cookiesFile: '' }), {});
-  assert.throws(() => normalizeOptions({ cookiesFile: 'cookies.txt' }), /쿠키 파일/);
-});
-
-test('a YouTube job with a missing cookie file fails before network access', async () => {
-  await assert.rejects(convertFile({
-    url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', format: 'mp4',
-    options: { cookiesFile: path.join(directory, '없는 쿠키.txt') },
-    destination: path.join(directory, '유튜브 결과'), toolsDir: path.join(directory, 'tools'),
-  }), /로그인 쿠키 파일을 찾지 못했습니다/);
 });
 
 test('MP4 converts to a real MP3 at the chosen bitrate', async () => {
