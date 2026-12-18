@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
+import sharp from 'sharp';
 import { fileURLToPath } from 'node:url';
 import { createFixtures, createVideoFixture } from '../tests/fixtures.mjs';
 
@@ -19,6 +20,8 @@ await fs.writeFile(broken, 'broken image');
 const pdfCopy = path.join(path.dirname(fixtures.pdf), '크기 변경할 PDF.pdf');
 await fs.copyFile(fixtures.pdf, pdfCopy);
 const video = await createVideoFixture(path.join(path.dirname(fixtures.photo), '짧은 영상.mp4'));
+const bgFixture = path.join(path.dirname(fixtures.photo), '고화질_배경.jpg');
+await sharp({ create: { width: 3840, height: 2160, channels: 3, background: { r: 126, g: 166, b: 206 } } }).jpeg({ quality: 95 }).toFile(bgFixture);
 const destination = path.join(output, '변환 결과');
 await fs.mkdir(destination);
 
@@ -63,8 +66,20 @@ try {
   oldSettings = await page.evaluate(() => window.forma.getSettings());
   await page.evaluate(() => window.forma.saveSettings({ theme: 'light', destination: null, combineImages: false }));
   await page.screenshot({ path: path.join(output, '01-empty.png') });
-  await page.locator('input[type=file]').setInputFiles(fixtures.photo);
+  await page.locator('input[type=file]').setInputFiles(bgFixture);
   await page.locator('.sky.has-photo').waitFor();
+  await page.locator('.side-msg').waitFor();
+  const storedBg = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const request = indexedDB.open('forma-background', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const blob = await new Promise((resolve) => { const request = db.transaction('files', 'readonly').objectStore('files').get('photo'); request.onsuccess = () => resolve(request.result); });
+    db.close();
+    if (!blob) return null;
+    const bitmap = await createImageBitmap(blob);
+    const info = { type: blob.type, size: blob.size, width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return info;
+  });
+  if (!storedBg || storedBg.type !== 'image/webp' || storedBg.width < 2400) throw new Error('High-resolution background check failed: ' + JSON.stringify(storedBg));
   await page.getByRole('button', { name: '기본 하늘로', exact: true }).waitFor();
   await page.getByRole('button', { name: '기본 하늘로', exact: true }).click();
   await page.locator('.sky.has-photo').waitFor({ state: 'detached' });

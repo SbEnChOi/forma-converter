@@ -33,7 +33,7 @@ export function createPreviewBridge(): FormaBridge {
     async getSettings() { return structuredClone(state.settings); },
     async saveSettings(settings) { state.settings = { ...state.settings, ...settings }; emit(); },
     async clearHistory() { state.history = []; emit(); },
-    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.5.0' }; },
+    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.5.1' }; },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     minimize() {}, maximize() {}, close() {},
     droppedPaths() { return []; },

@@ -115,10 +115,12 @@ export default function App() {
 
   async function applyBackgroundFile(file: File) {
     try {
-      const blob = await cropBackground(file);
-      await storeBackground(blob);
-      setPhotoUrl(previous => { if (previous) URL.revokeObjectURL(previous); return URL.createObjectURL(blob); });
-      setPhotoMessage({ text: '배경 사진을 창 비율에 맞춰 적용했습니다.' });
+      const result = await cropBackground(file);
+      await storeBackground(result.blob);
+      setPhotoUrl(previous => { if (previous) URL.revokeObjectURL(previous); return URL.createObjectURL(result.blob); });
+      setPhotoMessage({ text: result.lowRes
+        ? `배경 사진을 적용했습니다. 올린 사진(${result.sourceWidth}×${result.sourceHeight})이 화면보다 작아 조금 흐려 보일 수 있어요. 원본 고화질 파일을 올려보세요.`
+        : result.original ? '배경 사진을 원본 화질 그대로 적용했습니다.' : '배경 사진을 창 비율에 맞춰 고화질로 적용했습니다.' });
     } catch (error) { setPhotoMessage({ text: displayError(error), error: true }); }
   }
 

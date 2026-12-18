@@ -143,7 +143,7 @@ button svg, .button svg, .text-button svg { flex-shrink: 0; }
   background-position: center 50%; background-size: cover; background-repeat: no-repeat;
   animation: drift 60s ease-in-out infinite alternate;
 }
-.sky.has-photo { background-position: center center; }
+.sky.has-photo { background-position: center center; animation: none; transform: none; }
 [data-theme='dark'] .sky:not(.has-photo) {
   background-color: #05061a;
   background-image:
