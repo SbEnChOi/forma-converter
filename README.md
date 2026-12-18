@@ -10,8 +10,8 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 
 ## 시작하기
 
-- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.6.0-Setup.exe`를 받아 실행합니다. 1.6.0부터는 앱 안에서 바로 업데이트됩니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
-- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.6.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
+- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.6.1-Setup.exe`를 받아 실행합니다. 1.6.0부터는 앱 안에서 바로 업데이트됩니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
+- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.6.1-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
 - Windows 10/11, 64비트 환경을 지원합니다.
 - 사진, PDF 사진·텍스트 추출, 한글 문서, MP4 → MP3 변환은 앱에 포함된 도구로 작동합니다.
 - YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 사용할 때 필요한 도구(yt-dlp)를 공식 GitHub 릴리스에서 자동으로 내려받아 확인한 뒤 사용합니다.

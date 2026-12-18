@@ -36,7 +36,7 @@ export function createPreviewBridge(): FormaBridge {
     async getSettings() { return structuredClone(state.settings); },
     async saveSettings(settings) { state.settings = { ...state.settings, ...settings }; emit(); },
     async clearHistory() { state.history = []; emit(); },
-    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.6.0' }; },
+    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.6.1' }; },
     async getUpdateState() { return structuredClone(updateState); },
     async checkForUpdate() { updateState = { status: 'checking' }; emitUpdate(); await new Promise(resolve => setTimeout(resolve, 250)); updateState = { status: 'not-available' }; emitUpdate(); return updateState; },
     async installUpdate() {},

@@ -74,6 +74,7 @@ try {
   await page.locator('input[type=file]').setInputFiles(bgFixture);
   await page.locator('.sky.has-photo').waitFor();
   await page.locator('.side-msg').waitFor();
+  await page.screenshot({ path: path.join(output, '01d-photo-background.png') });
   const storedBg = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const request = indexedDB.open('forma-background', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
     const blob = await new Promise((resolve) => { const request = db.transaction('files', 'readonly').objectStore('files').get('photo'); request.onsuccess = () => resolve(request.result); });
