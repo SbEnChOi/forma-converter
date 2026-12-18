@@ -1,7 +1,7 @@
 {
   "name": "forma-converter",
   "productName": "Forma",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "사진과 문서, 동영상을 이 컴퓨터에서 변환하는 앱",
   "private": true,
   "type": "module",
@@ -22,6 +22,13 @@
     "appId": "local.forma.converter",
     "productName": "Forma",
     "artifactName": "Forma-${version}-Setup.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SbEnChOi",
+        "repo": "forma-converter"
+      }
+    ],
     "directories": {
       "output": "release"
     },
@@ -69,6 +76,7 @@
     "bmp-js": "0.1.0",
     "cfb": "1.2.2",
     "docx": "9.15.1",
+    "electron-updater": "^6.8.11",
     "fast-xml-parser": "5.11.2",
     "fflate": "0.8.3",
     "ffmpeg-static": "5.3.0",

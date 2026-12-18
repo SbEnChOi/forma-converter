@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JobManager } from '../engine/jobs.mjs';
 import { supportedExtensions } from '../engine/catalog.mjs';
+import { createUpdater } from './updater.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exec = promisify(execFile);
@@ -14,7 +15,7 @@ if (!app.isPackaged && process.env.FORMA_TEST_PROFILE) app.setPath('userData', p
 app.setName('Forma');
 app.setAppUserModelId('local.forma.converter');
 
-let window, manager, capabilities;
+let window, manager, capabilities, updater;
 let closing = false, allowingQuit = false, quitting = false;
 
 async function getCapabilities() {
@@ -85,6 +86,12 @@ function registerApi() {
       if (error) throw new Error('결과를 열지 못했습니다. 저장 폴더에서 파일을 확인해 주세요.');
     },
     showInFolder: async (id) => { const { target } = await validOutput(id); shell.showItemInFolder(target); },
+    getUpdateState: () => updater.snapshot(),
+    checkForUpdate: () => updater.check(),
+    installUpdate: () => {
+      if (manager.running) throw new Error('변환이 진행 중입니다. 변환이 끝난 뒤 업데이트를 설치해 주세요.');
+      updater.install();
+    },
   };
   for (const [name, handler] of Object.entries(handlers)) ipcMain.handle(`forma:${name}`, async (event, ...args) => {
     trusted(event);
@@ -124,6 +131,11 @@ async function createWindow() {
   });
   window.once('ready-to-show', () => { if (!process.env.FORMA_TEST_HIDDEN || app.isPackaged) window.show(); });
   manager.on('change', (state) => { if (window && !window.isDestroyed()) window.webContents.send('forma:state', state); });
+  window.webContents.once('did-finish-load', () => {
+    if (process.env.FORMA_DISABLE_UPDATE === '1' || !updater) return;
+    if (!updater.mock && process.env.FORMA_TEST_PROFILE) return;
+    setTimeout(() => { if (updater) void updater.check(); }, updater.mock ? 450 : 7000).unref?.();
+  });
   if (devUrl) await window.loadURL(devUrl);
   else await window.loadFile(path.join(root, 'dist', 'index.html'));
 }
@@ -142,6 +154,11 @@ else {
     manager = new JobManager({ userData: app.getPath('userData'), capabilities, downloadsDir: app.getPath('downloads') });
     await manager.initialize();
     manager.on('diagnostic', (error) => { void log(error); });
+    updater = createUpdater({
+      onState: (updateState) => { if (window && !window.isDestroyed()) window.webContents.send('forma:update', updateState); },
+      onBeforeQuit: () => { allowingQuit = true; },
+      log: (line) => { void fs.appendFile(path.join(app.getPath('userData'), 'diagnostic.log'), `${new Date().toISOString()} ${line}\n`, 'utf8').catch(() => {}); },
+    });
     registerApi();
     await createWindow();
   }).catch(async (error) => { await log(error); dialog.showErrorBox('Forma를 시작하지 못했습니다', error.message); app.quit(); });

@@ -35,7 +35,7 @@ async function waitForState(page, predicate, label) {
   }
   throw new Error(`${label} timed out: ` + JSON.stringify(state?.jobs?.map((job) => ({ name: job.name, status: job.status }))));
 }
-const environment = { ...process.env, FORMA_TEST_PROFILE: path.join(output, 'profile') };
+const environment = { ...process.env, FORMA_TEST_PROFILE: path.join(output, 'profile'), FORMA_UPDATE_MOCK: process.env.FORMA_UPDATE_MOCK || 'downloaded:1.6.7' };
 delete environment.ELECTRON_RUN_AS_NODE;
 delete environment.FORMA_TEST_HIDDEN;
 const packaged = process.env.FORMA_EXECUTABLE;
@@ -61,6 +61,11 @@ let oldSettings;
 try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.locator('.drop-zone').waitFor();
+  await page.locator('.update-banner').waitFor();
+  await page.locator('.update-tool').filter({ hasText: 'v1.6.7' }).waitFor();
+  await page.screenshot({ path: path.join(output, '01a-update-ready.png') });
+  await page.getByRole('button', { name: '나중에', exact: true }).click();
+  await page.locator('.update-banner').waitFor({ state: 'detached' });
   const capabilities = await page.evaluate(() => window.forma.getCapabilities());
   console.log('Capabilities', JSON.stringify(capabilities));
   oldSettings = await page.evaluate(() => window.forma.getSettings());

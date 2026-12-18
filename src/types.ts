@@ -66,6 +66,15 @@ export interface Capabilities {
   version: string;
 }
 
+export type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error';
+
+export interface UpdateState {
+  status: UpdateStatus;
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
 export interface FormaBridge {
   getState(): Promise<AppState>;
   chooseFiles(preferredFormat?: string): Promise<void>;
@@ -85,6 +94,10 @@ export interface FormaBridge {
   clearHistory(): Promise<void>;
   getCapabilities(): Promise<Capabilities>;
   subscribe(listener: (state: AppState) => void): () => void;
+  getUpdateState(): Promise<UpdateState>;
+  checkForUpdate(): Promise<unknown>;
+  installUpdate(): Promise<void>;
+  subscribeUpdate(listener: (state: UpdateState) => void): () => void;
   minimize(): void;
   maximize(): void;
   close(): void;

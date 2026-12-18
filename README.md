@@ -10,8 +10,8 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 
 ## 시작하기
 
-- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.5.0-Setup.exe`를 받아 실행합니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
-- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.5.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
+- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.6.0-Setup.exe`를 받아 실행합니다. 1.6.0부터는 앱 안에서 바로 업데이트됩니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
+- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.6.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
 - Windows 10/11, 64비트 환경을 지원합니다.
 - 사진, PDF 사진·텍스트 추출, 한글 문서, MP4 → MP3 변환은 앱에 포함된 도구로 작동합니다.
 - YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 사용할 때 필요한 도구(yt-dlp)를 공식 GitHub 릴리스에서 자동으로 내려받아 확인한 뒤 사용합니다.
@@ -36,6 +36,14 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 **Ctrl+O**로 파일을 추가하고, **Ctrl+Enter**로 변환을 시작하며, **Ctrl+,**로 설정을 엽니다.
 변환 기록은 이 컴퓨터에만 보관합니다. 기록을 지워도 실제 원본과 결과는 지워지지 않습니다.
 
+## 앱 업데이트
+
+Forma는 켤 때마다 GitHub Releases의 `latest.yml`을 확인해 새 버전이 있으면 조용히 내려받습니다.
+준비가 끝나면 오른쪽 아래에 **새 버전 준비됨** 알림이 뜨고, **지금 재시작**을 누르면 설치 후 다시 열립니다.
+사이드바 아래 **업데이트 확인**으로 직접 확인할 수 있고, **설정 → 앱 업데이트**에서도 상태를 보고 설치할 수 있습니다.
+변환이 진행 중일 때는 설치하지 않고, 끝난 뒤 다시 시도하도록 안내합니다.
+이 기능은 1.6.0부터 들어갔으므로 1.5.1 이하에서 올라오는 첫 업데이트만 설치본을 한 번 직접 받아 실행해야 합니다. 그다음부터는 앱 안에서 업데이트됩니다.
+
 ## 배경 사진
 
 첫 화면은 여름 하늘 그라데이션 위에 로고와 파일 카드가 놓인 화면입니다.
@@ -46,6 +54,7 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 업데이트 전에 고른 배경은 예전 방식(최대 2200px JPEG)으로 저장돼 있으므로, 새 버전에서는 배경 사진을 한 번 다시 골라 주세요.
 
 화면 글꼴은 Oswald, Mona Sans, JetBrains Mono(SIL Open Font License)이며, 로고와 앱 아이콘은 파란 날개 표시입니다.
+업데이트 파일은 electron-updater로 GitHub Releases에서 내려받고 SHA-512를 확인한 뒤 설치합니다.
 
 ## PDF 크기 변경
 

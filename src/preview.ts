@@ -1,8 +1,11 @@
-import type { AppState, FormaBridge, Job } from './types';
+import type { AppState, FormaBridge, Job, UpdateState } from './types';
 
 // This bridge is imported only by Vite's development build. It never performs file I/O.
 export function createPreviewBridge(): FormaBridge {
   const listeners = new Set<(state: AppState) => void>();
+  const updateListeners = new Set<(state: UpdateState) => void>();
+  let updateState: UpdateState = { status: 'idle' };
+  const emitUpdate = () => { for (const listener of updateListeners) listener(structuredClone(updateState)); };
   let state: AppState = {
     jobs: [], history: [], running: false, total: 0, finished: 0,
     settings: { destination: null, quality: 90, maxWidth: null, maxHeight: null, background: '#ffffff', theme: 'light', combineImages: false, pageSize: 'original', audioBitrate: 192, videoQuality: '720p' },
@@ -33,7 +36,11 @@ export function createPreviewBridge(): FormaBridge {
     async getSettings() { return structuredClone(state.settings); },
     async saveSettings(settings) { state.settings = { ...state.settings, ...settings }; emit(); },
     async clearHistory() { state.history = []; emit(); },
-    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.5.1' }; },
+    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.6.0' }; },
+    async getUpdateState() { return structuredClone(updateState); },
+    async checkForUpdate() { updateState = { status: 'checking' }; emitUpdate(); await new Promise(resolve => setTimeout(resolve, 250)); updateState = { status: 'not-available' }; emitUpdate(); return updateState; },
+    async installUpdate() {},
+    subscribeUpdate(listener) { updateListeners.add(listener); return () => { updateListeners.delete(listener); }; },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     minimize() {}, maximize() {}, close() {},
     droppedPaths() { return []; },
