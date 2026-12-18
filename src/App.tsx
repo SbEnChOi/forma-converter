@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowDownToLine, ArrowRight, Check, CheckCheck, CircleAlert, Clapperboard, FileText, Files, FolderOpen, History, Image, Info, Link2, LoaderCircle, Minus, Music, Plus, RotateCcw, Scaling, Settings2, ShieldCheck, Square, Trash2, X } from 'lucide-react';
-import type { AppState, Capabilities, FormaBridge, Job, PageSize, UpdateState } from './types';
+import type { AppState, Capabilities, FormaBridge, Gallery, Job, PageSize, UpdateState } from './types';
 import { displayError, displayFormat, formatBytes, pageSizeOptions } from './utils';
 import { createPreviewBridge } from './preview';
 import { FormaMark } from './components/Brand';
-import { cropBackground, loadBackground, storeBackground } from './background';
+import { coverScale, cropBackground, loadBackground, storeBackground } from './background';
+import BackgroundDialog, { type BgChoice } from './components/BackgroundDialog';
 import wing from './assets/wing.png';
 import wingSolid from './assets/wing-solid.png';
 import wingSolidWhite from './assets/wing-solid-white.png';
@@ -17,7 +18,8 @@ const previewMode = import.meta.env.DEV && !window.forma;
 if (previewMode) window.forma = createPreviewBridge();
 
 type View = 'all' | 'image' | 'document' | 'video' | 'pdf' | 'history';
-type DialogState = { type: 'settings' } | { type: 'options'; job: Job } | { type: 'details'; job: Job } | { type: 'formats' } | null;
+const BG_CHOICE_KEY = 'forma-bg-choice';
+type DialogState = { type: 'settings' } | { type: 'background' } | { type: 'options'; job: Job } | { type: 'details'; job: Job } | { type: 'formats' } | null;
 const initialState: AppState = {
   jobs: [], history: [], running: false, total: 0, finished: 0,
   settings: { destination: null, quality: 90, maxWidth: null, maxHeight: null, background: '#ffffff', theme: 'system', combineImages: false, pageSize: 'original', audioBitrate: 192, videoQuality: '720p' },
@@ -53,6 +55,9 @@ export default function App() {
   const dragDepth = useRef(0);
   const closeDialog = useCallback(() => setDialog(null), []);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [gallery, setGallery] = useState<Gallery | null>(null);
+  const [bgChoice, setBgChoice] = useState<BgChoice | null>(() => { try { const raw = localStorage.getItem(BG_CHOICE_KEY); return raw ? JSON.parse(raw) as BgChoice : null; } catch { return null; } });
+  const [photoLoaded, setPhotoLoaded] = useState(false);
   const [photoMessage, setPhotoMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const bgInput = useRef<HTMLInputElement>(null);
   const [update, setUpdate] = useState<UpdateState>({ status: 'idle' });
@@ -74,9 +79,14 @@ export default function App() {
 
   useEffect(() => {
     let url: string | null = null;
-    loadBackground().then(blob => { if (blob) { url = URL.createObjectURL(blob); setPhotoUrl(url); } }).catch(() => {});
+    loadBackground().then(blob => { if (blob) { url = URL.createObjectURL(blob); setPhotoUrl(url); } }).catch(() => {}).finally(() => setPhotoLoaded(true));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, []);
+
+  useEffect(() => {
+    if (!bridge) return;
+    bridge.listGallery().then(setGallery).catch(() => setGallery({ root: '', items: [] }));
+  }, [bridge]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -131,22 +141,25 @@ export default function App() {
   const subtitle = view === 'history' ? '이 컴퓨터에서 변환한 파일을 다시 찾아보세요.' : view === 'video' ? 'MP4는 MP3로, YouTube 영상은 MP4로 저장하세요.' : view === 'pdf' ? 'A4 PDF를 B4·A3 등으로 바꿔 보세요.' : '원하는 형식으로, 이 컴퓨터에서.';
   const isHistory = view === 'history';
 
+  function chooseBackground(next: BgChoice) {
+    setBgChoice(next);
+    try { localStorage.setItem(BG_CHOICE_KEY, JSON.stringify(next)); } catch {}
+    if (next.kind === 'sky') setPhotoMessage({ text: '기본 하늘로 바꿨습니다.' });
+    else if (next.kind === 'gallery') {
+      const item = gallery?.items.find(entry => entry.id === next.id);
+      if (item) setPhotoMessage({ text: coverScale(item.width, item.height) > 1.1 ? `${item.name} — 원본(${item.width}×${item.height})이 이 화면보다 작아 약간 부드럽게 보일 수 있어요.` : `${item.name} — 원본 화질 그대로 적용했습니다.` });
+    }
+  }
+
   async function applyBackgroundFile(file: File) {
     try {
       const result = await cropBackground(file);
       await storeBackground(result.blob);
       setPhotoUrl(previous => { if (previous) URL.revokeObjectURL(previous); return URL.createObjectURL(result.blob); });
+      chooseBackground({ kind: 'custom' });
       setPhotoMessage({ text: result.lowRes
-        ? `배경 사진을 적용했습니다. 올린 사진(${result.sourceWidth}×${result.sourceHeight})이 화면보다 작아 조금 흐려 보일 수 있어요. 원본 고화질 파일을 올려보세요.`
-        : result.original ? '배경 사진을 원본 화질 그대로 적용했습니다.' : '배경 사진을 창 비율에 맞춰 고화질로 적용했습니다.' });
-    } catch (error) { setPhotoMessage({ text: displayError(error), error: true }); }
-  }
-
-  async function resetBackground() {
-    try {
-      await storeBackground(null);
-      setPhotoUrl(previous => { if (previous) URL.revokeObjectURL(previous); return null; });
-      setPhotoMessage({ text: '기본 하늘로 되돌렸습니다.' });
+        ? `배경 사진을 적용했습니다. 올린 사진(${result.width}×${result.height})이 화면보다 작아 조금 흐려 보일 수 있어요. 원본 고화질 파일을 올려보세요.`
+        : result.original ? '배경 사진을 원본 화질 그대로 적용했습니다.' : '배경 사진을 고화질로 적용했습니다.' });
     } catch (error) { setPhotoMessage({ text: displayError(error), error: true }); }
   }
 
@@ -196,12 +209,20 @@ export default function App() {
   const updateLabel = update.status === 'checking' ? '업데이트 확인 중…' : (update.status === 'downloading' || update.status === 'available') ? `v${update.version ?? ''} 내려받는 중` : update.status === 'downloaded' ? `v${update.version ?? ''} 설치 대기` : '업데이트 확인';
   const updateTail = update.status === 'downloading' ? `${update.percent ?? 0}%` : update.status === 'downloaded' ? '재시작' : `v${capabilities.version}`;
 
+  // Default: a saved choice → else the first gallery picture (성률) → else an uploaded photo → else the sky.
+  const effectiveBg: BgChoice = bgChoice && (bgChoice.kind !== 'gallery' || !gallery || gallery.items.some(item => item.id === bgChoice.id)) && (bgChoice.kind !== 'custom' || photoUrl || !photoLoaded)
+    ? bgChoice
+    : gallery?.items[0] ? { kind: 'gallery', id: gallery.items[0].id } : photoUrl && gallery ? { kind: 'custom' } : { kind: 'sky' };
+  const galleryItem = effectiveBg.kind === 'gallery' ? gallery?.items.find(item => item.id === effectiveBg.id) : undefined;
+  const bgUrl = effectiveBg.kind === 'custom' ? photoUrl : galleryItem?.url ?? null;
+  const bgStyle = bgUrl ? { backgroundImage: `url("${bgUrl}")`, backgroundPosition: galleryItem?.focus ?? 'center center' } : undefined;
+
   return <div className={`app-shell ${dragging ? 'is-dragging' : ''}`}
     onDragEnter={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); dragDepth.current++; setDragging(true); } }}
     onDragLeave={event => { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
     onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
     onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); const dropped = bridge.droppedPaths(Array.from(event.dataTransfer.files)); const paths = view === 'pdf' ? dropped.filter(file => file.toLowerCase().endsWith('.pdf')) : dropped; if (paths.length) { if (view === 'history') setView('all'); action(() => bridge.addPaths(paths, view === 'pdf' ? 'pdf' : undefined)); } else setMessage(view === 'pdf' ? 'PDF 파일만 추가할 수 있습니다.' : '탐색기에서 파일을 끌어놓거나 ‘파일 추가’를 눌러 주세요.'); }}>
-    <div className={`sky ${photoUrl ? 'has-photo' : ''}`} aria-hidden="true" style={photoUrl ? { backgroundImage: `url("${photoUrl}")` } : undefined} />
+    <div className={`sky ${bgUrl ? 'has-photo' : ''}`} aria-hidden="true" style={bgStyle} />
     <div className="grain" aria-hidden="true" />
     <div className="titlebar"><div className="titlebar-name"><img className="titlebar-wing" src={wingSolidWhite} alt="" aria-hidden="true" />Forma{previewMode && ' · 화면 미리보기'}</div><div className="window-controls"><button aria-label="창 최소화" title="최소화" onClick={() => bridge.minimize()}><Minus size={14} /></button><button aria-label="창 최대화 또는 복원" title="최대화 또는 복원" onClick={() => bridge.maximize()}><Square size={11} /></button><button className="window-close" aria-label="창 닫기" title="닫기" onClick={() => bridge.close()}><X size={16} /></button></div></div>
 
@@ -212,7 +233,7 @@ export default function App() {
         const count = id === 'history' ? state.history.length : state.jobs.filter(job => inView(job, id)).length;
         return <button key={id} className={`nav-item ${view === id ? 'active' : ''}`} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}><Icon size={18} strokeWidth={1.7} /><span>{label}</span>{count > 0 && <span className="nav-count">{new Intl.NumberFormat('ko-KR').format(count)}</span>}</button>;
       })}</nav>
-      <div className="sidebar-bottom"><div className="local-note"><div className="local-note-icon"><ShieldCheck size={20} strokeWidth={1.6} /></div><div><strong>파일은 여기, 그대로.</strong><span>외부 업로드 없이 변환해요.</span></div></div><button className="sidebar-tool" title="내 사진을 첫 화면 배경으로" onClick={() => bgInput.current?.click()}><Image size={17} strokeWidth={1.7} /><span>배경 사진</span><span className="sidebar-version">{photoUrl ? '바꾸기' : '선택'}</span></button>{photoUrl && <button className="sidebar-tool" onClick={() => void resetBackground()}><X size={17} strokeWidth={1.7} /><span>기본 하늘로</span></button>}<input ref={bgInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" aria-label="배경 사진 선택" tabIndex={-1} onChange={onBackgroundPicked} />{photoMessage && <p className={`side-msg ${photoMessage.error ? 'is-error' : ''}`} role="status">{photoMessage.text}</p>}<div className="sidebar-divider" /><button className="sidebar-tool" onClick={() => setDialog({ type: 'settings' })}><Settings2 size={17} strokeWidth={1.7} /><span>설정</span><kbd>Ctrl ,</kbd></button><button className={`sidebar-tool update-tool ${update.status === 'downloaded' ? 'is-ready' : ''}`} title={update.status === 'error' && update.message ? update.message : '새 버전을 확인하고 설치합니다'} onClick={onUpdateClick} disabled={updateBusy}><ArrowDownToLine size={16} strokeWidth={1.7} /><span>{updateLabel}</span><span className="sidebar-version">{updateTail}</span></button><button className="sidebar-tool support-tool" onClick={() => setDialog({ type: 'formats' })}><Info size={16} strokeWidth={1.7} /><span>지원 형식</span><span className="sidebar-version">v{capabilities.version}</span></button></div>
+      <div className="sidebar-bottom"><div className="local-note"><div className="local-note-icon"><ShieldCheck size={20} strokeWidth={1.6} /></div><div><strong>파일은 여기, 그대로.</strong><span>외부 업로드 없이 변환해요.</span></div></div><button className="sidebar-tool bg-tool" title="배경 그림을 고르거나 내 사진을 올립니다" onClick={() => setDialog({ type: 'background' })}><Image size={17} strokeWidth={1.7} /><span>배경</span><span className="sidebar-version">{effectiveBg.kind === 'gallery' ? (galleryItem?.artist ?? '그림') : effectiveBg.kind === 'custom' ? '내 사진' : '하늘'}</span></button><input ref={bgInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" aria-label="배경 사진 선택" tabIndex={-1} onChange={onBackgroundPicked} />{photoMessage && <p className={`side-msg ${photoMessage.error ? 'is-error' : ''}`} role="status">{photoMessage.text}</p>}<div className="sidebar-divider" /><button className="sidebar-tool" onClick={() => setDialog({ type: 'settings' })}><Settings2 size={17} strokeWidth={1.7} /><span>설정</span><kbd>Ctrl ,</kbd></button><button className={`sidebar-tool update-tool ${update.status === 'downloaded' ? 'is-ready' : ''}`} title={update.status === 'error' && update.message ? update.message : '새 버전을 확인하고 설치합니다'} onClick={onUpdateClick} disabled={updateBusy}><ArrowDownToLine size={16} strokeWidth={1.7} /><span>{updateLabel}</span><span className="sidebar-version">{updateTail}</span></button><button className="sidebar-tool support-tool" onClick={() => setDialog({ type: 'formats' })}><Info size={16} strokeWidth={1.7} /><span>지원 형식</span><span className="sidebar-version">v{capabilities.version}</span></button></div>
     </aside>
 
     <main className="main-area">
@@ -254,6 +275,7 @@ export default function App() {
     {dragging && <div className="drag-overlay"><div><ArrowDownToLine size={34} strokeWidth={1.4} /><h2>{view === 'pdf' ? '여기에 PDF를 놓으세요' : view === 'video' ? '여기에 MP4를 놓으세요' : '여기에 파일을 놓으세요'}</h2></div></div>}
     {update.status === 'downloaded' && updateBanner && <div className="update-banner" role="status"><ArrowDownToLine size={17} /><p><strong>새 버전 v{update.version} 준비됨</strong><span>지금 재시작하면 설치합니다. 나중에 하면 앱을 끌 때 설치돼요.</span></p><button className="button primary update-install" onClick={installUpdate}>지금 재시작</button><button className="text-button update-later" onClick={() => setUpdateBanner(false)}>나중에</button></div>}
     {message && <div className="notification" role="status"><Info size={17} /><p>{message}</p><button className="icon-button" aria-label="알림 닫기" onClick={() => setMessage('')}><X size={16} /></button></div>}
+    {dialog?.type === 'background' && <BackgroundDialog gallery={gallery} choice={effectiveBg} customUrl={photoUrl} onPick={chooseBackground} onUpload={() => bgInput.current?.click()} onOpenFolder={() => action(() => bridge.openGalleryFolder())} onRefresh={() => action(async () => setGallery(await bridge.listGallery(true)))} onClose={closeDialog} />}
     {dialog?.type === 'options' && <OptionsDialog job={dialog.job} settings={state.settings} onClose={closeDialog} onSave={options => bridge.updateJob({ id: dialog.job.id, options })} />}
     {dialog?.type === 'settings' && <SettingsDialog settings={state.settings} capabilities={capabilities} update={update} onCheckUpdate={checkUpdate} onInstallUpdate={installUpdate} onClose={closeDialog} onSave={settings => bridge.saveSettings(settings)} onChooseFolder={() => action(() => bridge.chooseFolder())} />}
     {dialog?.type === 'details' && <Modal title={dialog.job.status === 'failed' ? '변환하지 못했어요' : '변환 안내'} description={dialog.job.name} onClose={closeDialog}><div className="modal-body details-body">{dialog.job.error && <div className="error-details"><CircleAlert size={19} /><p>{dialog.job.error}</p></div>}{dialog.job.warnings.map((warning, index) => <div className="inline-note" key={index}><Info size={17} /><p>{warning}</p></div>)}{dialog.job.outputs.length > 0 && <div className="output-paths"><span className="field-label">저장된 파일</span>{dialog.job.outputs.map(path => <p title={path} key={path}>{path}</p>)}</div>}<p className="field-help">원본 파일은 변경되지 않았습니다.</p></div><div className="modal-footer">{dialog.job.status === 'completed' && <button className="button secondary" onClick={() => action(() => bridge.showInFolder(dialog.job.id))}><FolderOpen size={15} />폴더 열기</button>}<button className="button primary" onClick={closeDialog}>확인</button></div></Modal>}

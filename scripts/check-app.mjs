@@ -22,6 +22,11 @@ await fs.copyFile(fixtures.pdf, pdfCopy);
 const video = await createVideoFixture(path.join(path.dirname(fixtures.photo), '짧은 영상.mp4'));
 const bgFixture = path.join(path.dirname(fixtures.photo), '고화질_배경.jpg');
 await sharp({ create: { width: 3840, height: 2160, channels: 3, background: { r: 126, g: 166, b: 206 } } }).jpeg({ quality: 95 }).toFile(bgFixture);
+const galleryDir = path.join(output, 'gallery');
+await fs.mkdir(path.join(galleryDir, '테스트작가'), { recursive: true });
+const galleryArt = path.join(galleryDir, '테스트작가', 'Cloud-11_2026.jpg');
+await sharp({ create: { width: 2400, height: 3000, channels: 3, background: { r: 40, g: 92, b: 196 } } }).jpeg({ quality: 96 }).toFile(galleryArt);
+await sharp({ create: { width: 3200, height: 2000, channels: 3, background: { r: 224, g: 206, b: 160 } } }).jpeg({ quality: 96 }).toFile(path.join(galleryDir, '테스트작가', 'Seashore_2026.jpg'));
 const destination = path.join(output, '변환 결과');
 await fs.mkdir(destination);
 
@@ -35,7 +40,7 @@ async function waitForState(page, predicate, label) {
   }
   throw new Error(`${label} timed out: ` + JSON.stringify(state?.jobs?.map((job) => ({ name: job.name, status: job.status }))));
 }
-const environment = { ...process.env, FORMA_TEST_PROFILE: path.join(output, 'profile'), FORMA_UPDATE_MOCK: process.env.FORMA_UPDATE_MOCK || 'downloaded:1.6.7' };
+const environment = { ...process.env, FORMA_TEST_PROFILE: path.join(output, 'profile'), FORMA_GALLERY_DIR: galleryDir, FORMA_UPDATE_MOCK: process.env.FORMA_UPDATE_MOCK || 'downloaded:1.6.7' };
 delete environment.ELECTRON_RUN_AS_NODE;
 delete environment.FORMA_TEST_HIDDEN;
 const packaged = process.env.FORMA_EXECUTABLE;
@@ -57,7 +62,7 @@ const context = browser.contexts()[0];
 const page = context.pages()[0] ?? await context.waitForEvent('page');
 page.setDefaultTimeout(15000);
 const errors = [];
-let oldSettings;
+let oldSettings, oldBackground;
 try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.locator('.drop-zone').waitFor();
@@ -70,11 +75,36 @@ try {
   console.log('Capabilities', JSON.stringify(capabilities));
   oldSettings = await page.evaluate(() => window.forma.getSettings());
   await page.evaluate(() => window.forma.saveSettings({ theme: 'light', destination: null, combineImages: false }));
-  await page.screenshot({ path: path.join(output, '01-empty.png') });
-  await page.locator('input[type=file]').setInputFiles(bgFixture);
+  if (packaged) oldBackground = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const request = indexedDB.open('forma-background', 1); request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('files')) request.result.createObjectStore('files'); }; request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+    const blob = await new Promise((resolve) => { const request = db.transaction('files', 'readonly').objectStore('files').get('photo'); request.onsuccess = () => resolve(request.result ?? null); request.onerror = () => resolve(null); });
+    db.close();
+    return { choice: localStorage.getItem('forma-bg-choice'), photo: blob ? { type: blob.type, data: [...new Uint8Array(await blob.arrayBuffer())] } : null };
+  });
+  if (packaged) await page.evaluate(() => { localStorage.removeItem('forma-bg-choice'); });
+  if (packaged) await page.reload();
+  if (packaged) await page.locator('.drop-zone').waitFor();
+  // Gallery default: first preferred picture, original bytes, no re-encode.
   await page.locator('.sky.has-photo').waitFor();
-  await page.locator('.side-msg').waitFor();
-  await page.screenshot({ path: path.join(output, '01d-photo-background.png') });
+  const galleryBg = await page.evaluate(async () => {
+    const style = document.querySelector('.sky').style.backgroundImage;
+    const url = style.match(/url\("(.+)"\)/)?.[1];
+    const response = await fetch(url);
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob);
+    const info = { url, type: blob.type, size: blob.size, width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return info;
+  });
+  const artBytes = (await fs.stat(galleryArt)).size;
+  if (!galleryBg.url.startsWith('forma-bg://full/') || !galleryBg.url.includes('Cloud-11') || galleryBg.size !== artBytes || galleryBg.width !== 2400 || galleryBg.height !== 3000) throw new Error('Gallery default background check failed: ' + JSON.stringify({ galleryBg, artBytes }));
+  await page.locator('.bg-tool').click();
+  await page.locator('.bg-tile img').first().waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('.bg-tile img')].every(img => img.complete && img.naturalWidth > 0));
+  await page.screenshot({ path: path.join(output, '01e-background-picker.png') });
+  // Upload: stored untouched (same type, same bytes).
+  await page.locator('input[type=file]').setInputFiles(bgFixture);
+  await page.locator('.bg-upload.is-selected img').waitFor();
   const storedBg = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const request = indexedDB.open('forma-background', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
     const blob = await new Promise((resolve) => { const request = db.transaction('files', 'readonly').objectStore('files').get('photo'); request.onsuccess = () => resolve(request.result); });
@@ -85,10 +115,13 @@ try {
     bitmap.close();
     return info;
   });
-  if (!storedBg || storedBg.type !== 'image/webp' || storedBg.width < 2400) throw new Error('High-resolution background check failed: ' + JSON.stringify(storedBg));
-  await page.getByRole('button', { name: '기본 하늘로', exact: true }).waitFor();
-  await page.getByRole('button', { name: '기본 하늘로', exact: true }).click();
+  const fixtureBytes = (await fs.stat(bgFixture)).size;
+  if (!storedBg || storedBg.type !== 'image/jpeg' || storedBg.size !== fixtureBytes || storedBg.width !== 3840) throw new Error('Original-quality upload check failed: ' + JSON.stringify({ storedBg, fixtureBytes }));
+  await page.locator('.bg-sky').click();
+  await page.locator('.bg-sky.is-selected').waitFor();
+  await page.getByRole('button', { name: '완료', exact: true }).click();
   await page.locator('.sky.has-photo').waitFor({ state: 'detached' });
+  await page.screenshot({ path: path.join(output, '01-empty.png') });
   const inputs = [longName, fixtures.hwpx, fixtures.pdf, broken, path.join(root, 'vendor/jhwpx-converter/samples/sample_basic.hwp'), fixtures.markdownDoc, video];
   if (capabilities.word) inputs.push(fixtures.docx);
   await page.evaluate((paths) => window.forma.addPaths(paths), inputs);
@@ -186,6 +219,12 @@ try {
 } finally {
   if (packaged) {
     await page.evaluate((settings) => window.forma.saveSettings(settings), oldSettings).catch(() => {});
+    if (oldBackground) await page.evaluate(async (saved) => {
+      if (saved.choice === null) localStorage.removeItem('forma-bg-choice'); else localStorage.setItem('forma-bg-choice', saved.choice);
+      const db = await new Promise((resolve, reject) => { const request = indexedDB.open('forma-background', 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      await new Promise((resolve) => { const tx = db.transaction('files', 'readwrite'); const store = tx.objectStore('files'); if (saved.photo) store.put(new Blob([new Uint8Array(saved.photo.data)], { type: saved.photo.type }), 'photo'); else store.delete('photo'); tx.oncomplete = resolve; tx.onerror = resolve; });
+      db.close();
+    }, oldBackground).catch(() => {});
     await page.evaluate(() => window.forma.clearHistory()).catch(() => {});
   }
   await page.evaluate(() => window.forma.close()).catch(() => {});

@@ -75,6 +75,24 @@ export interface UpdateState {
   message?: string;
 }
 
+export interface GalleryItem {
+  id: string;
+  artist: string;
+  name: string;
+  width: number;
+  height: number;
+  size: number;
+  focus: string;
+  scene: boolean;
+  url: string;
+  thumb: string;
+}
+
+export interface Gallery {
+  root: string;
+  items: GalleryItem[];
+}
+
 export interface FormaBridge {
   getState(): Promise<AppState>;
   chooseFiles(preferredFormat?: string): Promise<void>;
@@ -94,6 +112,8 @@ export interface FormaBridge {
   clearHistory(): Promise<void>;
   getCapabilities(): Promise<Capabilities>;
   subscribe(listener: (state: AppState) => void): () => void;
+  listGallery(force?: boolean): Promise<Gallery>;
+  openGalleryFolder(): Promise<void>;
   getUpdateState(): Promise<UpdateState>;
   checkForUpdate(): Promise<unknown>;
   installUpdate(): Promise<void>;

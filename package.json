@@ -1,7 +1,7 @@
 {
   "name": "forma-converter",
   "productName": "Forma",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "사진과 문서, 동영상을 이 컴퓨터에서 변환하는 앱",
   "private": true,
   "type": "module",

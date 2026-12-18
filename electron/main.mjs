@@ -7,12 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { JobManager } from '../engine/jobs.mjs';
 import { supportedExtensions } from '../engine/catalog.mjs';
 import { createUpdater } from './updater.mjs';
+import { galleryRoot, handleGalleryProtocol, listGallery, registerGalleryScheme } from './gallery.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const exec = promisify(execFile);
 const devUrl = !app.isPackaged && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.FORMA_DEV_URL || '') ? process.env.FORMA_DEV_URL : null;
 if (!app.isPackaged && process.env.FORMA_TEST_PROFILE) app.setPath('userData', path.resolve(process.env.FORMA_TEST_PROFILE));
 app.setName('Forma');
+registerGalleryScheme();
 app.setAppUserModelId('local.forma.converter');
 
 let window, manager, capabilities, updater;
@@ -86,6 +88,8 @@ function registerApi() {
       if (error) throw new Error('결과를 열지 못했습니다. 저장 폴더에서 파일을 확인해 주세요.');
     },
     showInFolder: async (id) => { const { target } = await validOutput(id); shell.showItemInFolder(target); },
+    listGallery: (force) => listGallery(force === true),
+    openGalleryFolder: async () => { const dir = galleryRoot(); await fs.mkdir(dir, { recursive: true }); await shell.openPath(dir); },
     getUpdateState: () => updater.snapshot(),
     checkForUpdate: () => updater.check(),
     installUpdate: () => {
@@ -147,9 +151,10 @@ else {
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
-      const allowed = /^(?:file|data|blob|devtools):/.test(details.url) || (devUrl && (details.url.startsWith(devUrl + '/') || details.url.startsWith(devUrl.replace('http:', 'ws:') + '/')));
+      const allowed = /^(?:file|data|blob|devtools|forma-bg):/.test(details.url) || (devUrl && (details.url.startsWith(devUrl + '/') || details.url.startsWith(devUrl.replace('http:', 'ws:') + '/')));
       callback({ cancel: !allowed });
     });
+    handleGalleryProtocol();
     capabilities = await getCapabilities();
     manager = new JobManager({ userData: app.getPath('userData'), capabilities, downloadsDir: app.getPath('downloads') });
     await manager.initialize();
