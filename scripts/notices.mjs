@@ -17,6 +17,7 @@ for (const [directory, info] of Object.entries(lock.packages)) {
 }
 entries.sort((a, b) => a.name.localeCompare(b.name));
 const header = '# Third-party notices\n\nForma includes the following open-source components. Runtime package license files are also retained with their packages. Electron and Chromium notices are distributed in the executable folder. No Microsoft Office or Windows font binaries are redistributed.\n\n';
+const fonts = '## Bundled fonts (SIL Open Font License 1.1)\n\nForma bundles Oswald, Mona Sans and JetBrains Mono for its interface. License texts are included in assets/fonts (Oswald-OFL.txt, MonaSans-OFL.txt) and the JetBrains Mono package.\n\n';
 const handoc = '## HanDoc (vendored)\n\nSource: https://github.com/muin-company/handoc\nCommit: ' + (await fs.readFile('vendor/handoc/UPSTREAM_COMMIT', 'utf8')).trim() + '\n\nForma modifications: resolve image manifest references, normalize DOCX colors and image dimensions.\n\n' + await fs.readFile('vendor/handoc/LICENSE', 'utf8') + '\n\n';
 const jhwpx = `## jhwpx-converter (vendored)
 
@@ -50,5 +51,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 `;
-await fs.writeFile('THIRD_PARTY_NOTICES.md', header + handoc + jhwpx + entries.map((entry) => `## ${entry.name} ${entry.version}\n\nLicense: ${typeof entry.license === 'string' ? entry.license : JSON.stringify(entry.license)}\n\n${entry.text}\n`).join('\n'));
+await fs.writeFile('THIRD_PARTY_NOTICES.md', header + fonts + handoc + jhwpx + entries.map((entry) => `## ${entry.name} ${entry.version}\n\nLicense: ${typeof entry.license === 'string' ? entry.license : JSON.stringify(entry.license)}\n\n${entry.text}\n`).join('\n'));
 console.log(`Wrote notices for ${entries.length} installed components and HanDoc.`);

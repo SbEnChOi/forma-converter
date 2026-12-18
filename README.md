@@ -10,8 +10,8 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 
 ## 시작하기
 
-- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.4.0-Setup.exe`를 받아 실행합니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
-- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.4.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
+- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.5.0-Setup.exe`를 받아 실행합니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
+- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.5.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
 - Windows 10/11, 64비트 환경을 지원합니다.
 - 사진, PDF 사진·텍스트 추출, 한글 문서, MP4 → MP3 변환은 앱에 포함된 도구로 작동합니다.
 - YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 사용할 때 필요한 도구(yt-dlp)를 공식 GitHub 릴리스에서 자동으로 내려받아 확인한 뒤 사용합니다.
@@ -35,6 +35,14 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 
 **Ctrl+O**로 파일을 추가하고, **Ctrl+Enter**로 변환을 시작하며, **Ctrl+,**로 설정을 엽니다.
 변환 기록은 이 컴퓨터에만 보관합니다. 기록을 지워도 실제 원본과 결과는 지워지지 않습니다.
+
+## 배경 사진
+
+첫 화면은 여름 하늘 그라데이션 위에 로고와 파일 카드가 놓인 화면입니다.
+사이드바 아래의 **배경 사진**을 누르고 사진을 고르면 창 비율에 맞춰 가운데를 기준으로 자동으로 잘라 배경에 적용합니다(최대 2560px JPEG로 보관).
+**기본 하늘로**를 누르면 원래 하늘 배경으로 돌아갑니다. 고른 사진은 이 컴퓨터에만 저장됩니다.
+
+화면 글꼴은 Oswald, Mona Sans, JetBrains Mono(SIL Open Font License)이며, 로고와 앱 아이콘은 파란 날개 표시입니다.
 
 ## PDF 크기 변경
 
@@ -131,7 +139,7 @@ HWP·HWPX에는 `@rhwp/core`와 vendored HanDoc 코드를 사용합니다.
 HanDoc에는 이미지 참조와 색상 해석을 보완한 작은 수정이 있습니다. 원본 버전은 `vendor/handoc/UPSTREAM_COMMIT`에 기록했습니다.
 MP4 → MP3 변환에는 `ffmpeg-static`에 포함된 FFmpeg(GPL v3)을 사용합니다.
 YouTube 영상 받기에는 yt-dlp(Unlicense)를 사용하며, 앱에 포함하지 않고 처음 사용할 때 공식 GitHub 릴리스에서 내려받아 SHA-256으로 확인합니다.
-Apple 스타일 화면은 설치한 `emilkowalski/skills`의 `apple-design`과 `emil-design-eng` 지침을 반영했습니다.
+화면은 Hermes 디자인 언어(짙은 남색 사이드바, 흰 카드, 파란 `#0000F2`, 3~15px 모서리, Oswald·Mona Sans·JetBrains Mono 글꼴)를 따릅니다. 글꼴 라이선스 원문은 `assets/fonts`에 있습니다.
 
 ## 오픈소스
 

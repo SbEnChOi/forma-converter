@@ -57,12 +57,17 @@ const errors = [];
 let oldSettings;
 try {
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.getByRole('heading', { name: '파일 변환', exact: true }).waitFor();
+  await page.locator('.drop-zone').waitFor();
   const capabilities = await page.evaluate(() => window.forma.getCapabilities());
   console.log('Capabilities', JSON.stringify(capabilities));
   oldSettings = await page.evaluate(() => window.forma.getSettings());
   await page.evaluate(() => window.forma.saveSettings({ theme: 'light', destination: null, combineImages: false }));
   await page.screenshot({ path: path.join(output, '01-empty.png') });
+  await page.locator('input[type=file]').setInputFiles(fixtures.photo);
+  await page.locator('.sky.has-photo').waitFor();
+  await page.getByRole('button', { name: '기본 하늘로', exact: true }).waitFor();
+  await page.getByRole('button', { name: '기본 하늘로', exact: true }).click();
+  await page.locator('.sky.has-photo').waitFor({ state: 'detached' });
   const inputs = [longName, fixtures.hwpx, fixtures.pdf, broken, path.join(root, 'vendor/jhwpx-converter/samples/sample_basic.hwp'), fixtures.markdownDoc, video];
   if (capabilities.word) inputs.push(fixtures.docx);
   await page.evaluate((paths) => window.forma.addPaths(paths), inputs);
@@ -76,6 +81,8 @@ try {
   await page.getByLabel('최대 너비', { exact: false }).fill('120');
   await page.getByRole('button', { name: '설정 적용', exact: true }).click();
   await page.getByRole('button', { name: `${path.basename(fixtures.pdf)} 변환 설정`, exact: true }).click();
+  await page.getByLabel('변환할 페이지').waitFor();
+  await page.screenshot({ path: path.join(output, '01b-pdf-options.png') });
   await page.getByLabel('변환할 페이지').fill('1, 3');
   await page.getByRole('button', { name: '설정 적용', exact: true }).click();
   await page.getByRole('button', { name: `${path.basename(fixtures.hwpx)} 변환 설정`, exact: true }).click();
@@ -85,6 +92,8 @@ try {
   await page.getByLabel('MP3 음질').selectOption('128');
   await page.getByRole('button', { name: '설정 적용', exact: true }).click();
   await page.getByRole('button', { name: /PDF 크기/ }).click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(output, '01c-pdf-tab.png') });
   await page.getByLabel('PDF 용지 크기 한 번에 바꾸기').selectOption('b4');
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(output, '02-ready.png') });
@@ -100,7 +109,7 @@ try {
   assert.ok(Math.abs(Math.min(resizedSize.width, resizedSize.height) - 728.5) < 1.5 && Math.abs(Math.max(resizedSize.width, resizedSize.height) - 1031.8) < 1.5, JSON.stringify(resizedSize));
 
   await page.getByRole('button', { name: /^동영상/ }).click();
-  await page.getByRole('heading', { name: '동영상 변환', exact: true }).waitFor();
+  await page.locator('.youtube-form').waitFor();
   await page.getByLabel('YouTube 영상 링크').fill('https://vimeo.com/123');
   await page.getByRole('button', { name: '링크 추가', exact: true }).click();
   await page.locator('.notification').filter({ hasText: 'YouTube 영상 링크를 확인해 주세요' }).waitFor();

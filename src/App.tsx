@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ArrowDownToLine, ArrowRight, Check, CheckCheck, CircleAlert, Clapperboard, FileText, Files, FolderOpen, History, Image, Info, Link2, LoaderCircle, Minus, Music, Plus, RotateCcw, Scaling, Settings2, ShieldCheck, Square, Trash2, X } from 'lucide-react';
 import type { AppState, Capabilities, FormaBridge, Job, PageSize } from './types';
 import { displayError, displayFormat, formatBytes, pageSizeOptions } from './utils';
 import { createPreviewBridge } from './preview';
-import { FileIllustration, FormaMark } from './components/Brand';
+import { FormaMark } from './components/Brand';
+import { cropBackground, loadBackground, storeBackground } from './background';
+import wing from './assets/wing.png';
+import wingSolid from './assets/wing-solid.png';
+import wingSolidWhite from './assets/wing-solid-white.png';
 import JobRow from './components/JobRow';
 import Modal from './components/Modal';
 import OptionsDialog from './components/OptionsDialog';
@@ -48,6 +52,9 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const dragDepth = useRef(0);
   const closeDialog = useCallback(() => setDialog(null), []);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoMessage, setPhotoMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const bgInput = useRef<HTMLInputElement>(null);
 
   const action = useCallback((operation: () => Promise<unknown>) => {
     operation().catch(error => setMessage(displayError(error)));
@@ -61,6 +68,12 @@ export default function App() {
     bridge.getCapabilities().then(next => { if (active) setCapabilities(next); }).catch(() => {});
     return () => { active = false; unsubscribe(); };
   }, [bridge]);
+
+  useEffect(() => {
+    let url: string | null = null;
+    loadBackground().then(blob => { if (blob) { url = URL.createObjectURL(blob); setPhotoUrl(url); } }).catch(() => {});
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -100,6 +113,29 @@ export default function App() {
   const subtitle = view === 'history' ? '이 컴퓨터에서 변환한 파일을 다시 찾아보세요.' : view === 'video' ? 'MP4는 MP3로, YouTube 영상은 MP4로 저장하세요.' : view === 'pdf' ? 'A4 PDF를 B4·A3 등으로 바꿔 보세요.' : '원하는 형식으로, 이 컴퓨터에서.';
   const isHistory = view === 'history';
 
+  async function applyBackgroundFile(file: File) {
+    try {
+      const blob = await cropBackground(file);
+      await storeBackground(blob);
+      setPhotoUrl(previous => { if (previous) URL.revokeObjectURL(previous); return URL.createObjectURL(blob); });
+      setPhotoMessage({ text: '배경 사진을 창 비율에 맞춰 적용했습니다.' });
+    } catch (error) { setPhotoMessage({ text: displayError(error), error: true }); }
+  }
+
+  async function resetBackground() {
+    try {
+      await storeBackground(null);
+      setPhotoUrl(previous => { if (previous) URL.revokeObjectURL(previous); return null; });
+      setPhotoMessage({ text: '기본 하늘로 되돌렸습니다.' });
+    } catch (error) { setPhotoMessage({ text: displayError(error), error: true }); }
+  }
+
+  function onBackgroundPicked(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) void applyBackgroundFile(file);
+  }
+
   function applyFormat(format: string) {
     if (!bridge || !format) return;
     const eligible = visiblePending.filter(job => job.availableFormats.includes(format));
@@ -137,32 +173,33 @@ export default function App() {
     onDragLeave={event => { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
     onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
     onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); const dropped = bridge.droppedPaths(Array.from(event.dataTransfer.files)); const paths = view === 'pdf' ? dropped.filter(file => file.toLowerCase().endsWith('.pdf')) : dropped; if (paths.length) { if (view === 'history') setView('all'); action(() => bridge.addPaths(paths, view === 'pdf' ? 'pdf' : undefined)); } else setMessage(view === 'pdf' ? 'PDF 파일만 추가할 수 있습니다.' : '탐색기에서 파일을 끌어놓거나 ‘파일 추가’를 눌러 주세요.'); }}>
-    <div className="titlebar"><div className="titlebar-name">Forma{previewMode && ' · 화면 미리보기'}</div><div className="window-controls"><button aria-label="창 최소화" title="최소화" onClick={() => bridge.minimize()}><Minus size={14} /></button><button aria-label="창 최대화 또는 복원" title="최대화 또는 복원" onClick={() => bridge.maximize()}><Square size={11} /></button><button className="window-close" aria-label="창 닫기" title="닫기" onClick={() => bridge.close()}><X size={16} /></button></div></div>
+    <div className={`sky ${photoUrl ? 'has-photo' : ''}`} aria-hidden="true" style={photoUrl ? { backgroundImage: `url("${photoUrl}")` } : undefined} />
+    <div className="grain" aria-hidden="true" />
+    <div className="titlebar"><div className="titlebar-name"><img className="titlebar-wing" src={wingSolidWhite} alt="" aria-hidden="true" />Forma{previewMode && ' · 화면 미리보기'}</div><div className="window-controls"><button aria-label="창 최소화" title="최소화" onClick={() => bridge.minimize()}><Minus size={14} /></button><button aria-label="창 최대화 또는 복원" title="최대화 또는 복원" onClick={() => bridge.maximize()}><Square size={11} /></button><button className="window-close" aria-label="창 닫기" title="닫기" onClick={() => bridge.close()}><X size={16} /></button></div></div>
 
     <aside className="sidebar">
-      <div className="brand"><FormaMark /><div><span className="brand-name">Forma</span><span className="brand-caption">로컬 파일 변환</span></div></div>
+      <div className="brand"><FormaMark /><div><span className="brand-name">Forma</span><span className="brand-caption">// Local Converter</span></div></div>
       <span className="nav-label">보관함</span>
       <nav aria-label="파일 유형">{views.map(({ id, label, Icon }) => {
         const count = id === 'history' ? state.history.length : state.jobs.filter(job => inView(job, id)).length;
         return <button key={id} className={`nav-item ${view === id ? 'active' : ''}`} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}><Icon size={18} strokeWidth={1.7} /><span>{label}</span>{count > 0 && <span className="nav-count">{new Intl.NumberFormat('ko-KR').format(count)}</span>}</button>;
       })}</nav>
-      <div className="sidebar-bottom"><div className="local-note"><div className="local-note-icon"><ShieldCheck size={20} strokeWidth={1.6} /></div><div><strong>파일은 여기, 그대로.</strong><span>외부 업로드 없이 변환해요.</span></div></div><div className="sidebar-divider" /><button className="sidebar-tool" onClick={() => setDialog({ type: 'settings' })}><Settings2 size={17} strokeWidth={1.7} /><span>설정</span><kbd>Ctrl ,</kbd></button><button className="sidebar-tool support-tool" onClick={() => setDialog({ type: 'formats' })}><Info size={16} strokeWidth={1.7} /><span>지원 형식</span><span className="sidebar-version">v{capabilities.version}</span></button></div>
+      <div className="sidebar-bottom"><div className="local-note"><div className="local-note-icon"><ShieldCheck size={20} strokeWidth={1.6} /></div><div><strong>파일은 여기, 그대로.</strong><span>외부 업로드 없이 변환해요.</span></div></div><button className="sidebar-tool" title="내 사진을 첫 화면 배경으로" onClick={() => bgInput.current?.click()}><Image size={17} strokeWidth={1.7} /><span>배경 사진</span><span className="sidebar-version">{photoUrl ? '바꾸기' : '선택'}</span></button>{photoUrl && <button className="sidebar-tool" onClick={() => void resetBackground()}><X size={17} strokeWidth={1.7} /><span>기본 하늘로</span></button>}<input ref={bgInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" aria-label="배경 사진 선택" tabIndex={-1} onChange={onBackgroundPicked} />{photoMessage && <p className={`side-msg ${photoMessage.error ? 'is-error' : ''}`} role="status">{photoMessage.text}</p>}<div className="sidebar-divider" /><button className="sidebar-tool" onClick={() => setDialog({ type: 'settings' })}><Settings2 size={17} strokeWidth={1.7} /><span>설정</span><kbd>Ctrl ,</kbd></button><button className="sidebar-tool support-tool" onClick={() => setDialog({ type: 'formats' })}><Info size={16} strokeWidth={1.7} /><span>지원 형식</span><span className="sidebar-version">v{capabilities.version}</span></button></div>
     </aside>
 
     <main className="main-area">
-      <header className="page-header"><div><h1>{title}</h1><p>{subtitle}</p></div><button className="button add-button" title="파일 추가 (Ctrl+O)" onClick={addFiles}><Plus size={16} strokeWidth={2} /><span>파일 추가</span></button></header>
+      <header className="page-header"><button className="button primary add-button" title="파일 추가 (Ctrl+O)" onClick={addFiles}><Plus size={15} strokeWidth={2} /><span>파일 추가</span></button></header>
       <div className={`workspace ${view === 'video' ? 'is-video' : ''}`}>
         {view === 'video' && <form className="youtube-form" onSubmit={addYoutube}>
           <label className="youtube-input"><Link2 size={15} /><input aria-label="YouTube 영상 링크" type="text" inputMode="url" placeholder="YouTube 영상 링크를 붙여넣으세요 (youtube.com/watch?v=…)" value={youtubeUrl} onChange={event => setYoutubeUrl(event.target.value)} autoComplete="off" spellCheck={false} /></label>
           <button className="button secondary" type="submit" disabled={!youtubeUrl.trim()}><Plus size={15} />링크 추가</button>
         </form>}
         {visibleJobs.length === 0 ? <div className="empty-workspace">
-          {isHistory ? <div className="history-empty"><div className="empty-circle"><History size={30} strokeWidth={1.4} /></div><h2>아직 변환 기록이 없어요</h2><p>변환이 끝난 파일을 여기에서 다시 열 수 있습니다.</p><button className="button secondary" onClick={() => setView('all')}>파일 변환으로 이동<ArrowRight size={14} /></button></div> : <>
+          {isHistory ? <div className="history-empty"><img className="drop-logo" src={wing} alt="" aria-hidden="true" draggable={false} /><h2>아직 변환 기록이 없어요</h2><button className="button secondary" onClick={() => setView('all')}>파일 변환으로 이동<ArrowRight size={14} /></button></div> : <>
             <button className="drop-zone" onClick={addFiles} aria-label="파일을 선택하거나 여기에 끌어놓으세요">
-              <FileIllustration /><h2>{view === 'image' ? '변환할 사진을 추가하세요' : view === 'document' ? '변환할 문서를 추가하세요' : view === 'video' ? '변환할 동영상을 추가하세요' : view === 'pdf' ? '크기를 바꿀 PDF를 추가하세요' : '변환할 파일을 추가하세요'}</h2><p>{view === 'pdf' ? 'PDF를 끌어놓고 새 용지 크기를 고르세요.' : view === 'video' ? 'MP4를 끌어놓거나 위에 YouTube 링크를 붙여넣으세요.' : '파일을 여기로 끌어놓거나 아래 버튼을 눌러 주세요.'}</p><span className="drop-button"><Plus size={16} />{view === 'pdf' ? 'PDF 선택' : '파일 선택'}</span><span className="drop-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>O</kbd></span>
+              <img className="drop-logo" src={wing} alt="" aria-hidden="true" draggable={false} /><span className="drop-wordmark" aria-hidden="true">Forma</span><span className="drop-button"><Plus size={15} />{view === 'pdf' ? 'PDF 선택' : '파일 선택'}</span><span className="drop-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>O</kbd></span>
             </button>
             {view === 'pdf' ? <div className="empty-formats"><span><Scaling size={15} />A4 · B4 · A3 · Letter</span><span className="formats-divider" /><span><FileText size={15} />PDF 페이지 크기 변경</span></div> : view === 'video' ? <div className="empty-formats"><span><Music size={15} />MP4 → MP3</span><span className="formats-divider" /><span><Link2 size={15} />YouTube → MP4</span></div> : <div className="empty-formats"><span><Image size={15} />JPG · PNG · HEIC · WEBP</span><span className="formats-divider" /><span><FileText size={15} />PDF · HWP · HWPX · Office</span></div>}
-            <div className="workflow-hint"><span><b>1</b>{view === 'pdf' ? 'PDF 추가' : view === 'video' ? '영상 추가 · 링크' : '파일 추가'}</span><ArrowRight size={13} /><span><b>2</b>{view === 'pdf' ? '용지 크기' : view === 'video' ? '음질 · 화질' : '형식 선택'}</span><ArrowRight size={13} /><span><b>3</b>변환 완료</span></div>
           </>}
         </div> : <div className="populated-workspace">
           <div className="list-toolbar"><div className="list-title"><span>{isHistory ? '최근 변환' : '변환할 파일'}</span><span className="count-badge">{visibleJobs.length}</span></div><div className="list-tools">
@@ -173,7 +210,7 @@ export default function App() {
             {isHistory && <button className="text-button" onClick={() => action(() => bridge.clearHistory())}><Trash2 size={14} />기록 지우기</button>}
           </div></div>
           <div className="job-list" role="list" aria-label={isHistory ? '변환 기록 목록' : '변환 파일 목록'}>{visibleJobs.map(job => <JobRow key={job.id} job={job} history={isHistory} bridge={bridge} onOptions={job => setDialog({ type: 'options', job })} onDetails={job => setDialog({ type: 'details', job })} onAction={action} />)}</div>
-          {!isHistory && <button className="mini-drop" onClick={addFiles}><Plus size={16} /><span>{view === 'pdf' ? 'PDF를 더 추가하거나 여기로 끌어놓으세요' : '파일을 더 추가하거나 여기로 끌어놓으세요'}</span></button>}
+          {!isHistory && <button className="mini-drop" onClick={addFiles}><Plus size={15} /><span>{view === 'pdf' ? 'PDF 추가' : '파일 추가'}</span></button>}
           {isHistory && <p className="history-note">기록을 지워도 원본과 변환된 파일은 그대로 남아 있습니다.</p>}
         </div>}
       </div>
@@ -181,12 +218,12 @@ export default function App() {
       <footer className="conversion-footer">
         <div className="destination-row"><button className="destination-button" onClick={() => action(() => bridge.chooseFolder())} title={state.settings.destination || (view === 'video' ? '원본 옆 · YouTube는 내려받기 폴더의 Forma' : '원본 옆의 변환된 파일 폴더')}><FolderOpen size={16} strokeWidth={1.7} /><span className="destination-label">저장 위치</span><span className="destination-path">{state.settings.destination || (view === 'video' ? '원본 옆 · YouTube는 내려받기 폴더의 Forma' : '원본 옆의 ‘변환된 파일’ 폴더')}</span><span className="destination-change">변경</span></button><span className="offline-indicator"><span />내 컴퓨터에서만</span></div>
         <div className="conversion-action-row"><div className="conversion-summary" aria-live="polite">
-          {state.running ? <><div className="summary-title"><LoaderCircle size={15} className="spin" />파일을 변환하고 있어요<span className="summary-count">{state.finished} / {state.total}</span></div><div className="overall-progress" role="progressbar" aria-label="전체 변환 진행" aria-valuenow={state.finished} aria-valuemin={0} aria-valuemax={state.total || 1}><span style={{ width: `${state.total ? state.finished / state.total * 100 : 0}%` }} /></div></> : visiblePending.length > 0 ? <><div className="summary-title">{visiblePending.length}개 파일 준비됨<span className="summary-size">{formatBytes(allSize)}</span></div>{pdfPhotos.length >= 2 ? <label className="combine-checkbox"><input type="checkbox" checked={state.settings.combineImages} onChange={event => action(() => bridge.saveSettings({ combineImages: event.target.checked }))} /><span>사진을 PDF 하나로 합치기</span></label> : <p className="summary-description">{view === 'pdf' ? 'PDF 용지 크기를 고른 뒤 변환하세요.' : view === 'video' ? '음질과 화질은 파일 오른쪽 설정에서 고르세요.' : '원본 파일은 그대로 보관됩니다.'}</p>}</> : completed.length > 0 ? <><div className="summary-title summary-success"><Check size={16} />{completed.length}개 파일 변환 완료</div><p className="summary-description">파일 옆의 ‘열기’로 결과를 확인하세요.</p></> : <><div className="summary-title">파일을 추가하면 준비 끝.</div><p className="summary-description">{view === 'pdf' ? 'PDF를 추가하고 새 용지 크기를 고르세요.' : view === 'video' ? 'MP4를 추가하거나 YouTube 링크를 붙여넣으세요.' : '사진과 문서, 여러 개도 한 번에 변환하세요.'}</p></>}
+          {state.running ? <><div className="summary-title"><LoaderCircle size={15} className="spin" />파일을 변환하고 있어요<span className="summary-count">{state.finished} / {state.total}</span></div><div className="overall-progress" role="progressbar" aria-label="전체 변환 진행" aria-valuenow={state.finished} aria-valuemin={0} aria-valuemax={state.total || 1}><span style={{ width: `${state.total ? state.finished / state.total * 100 : 0}%` }} /></div></> : visiblePending.length > 0 ? <><div className="summary-title">{visiblePending.length}개 파일 준비됨<span className="summary-size">{formatBytes(allSize)}</span></div>{pdfPhotos.length >= 2 && <label className="combine-checkbox"><input type="checkbox" checked={state.settings.combineImages} onChange={event => action(() => bridge.saveSettings({ combineImages: event.target.checked }))} /><span>사진을 PDF 하나로 합치기</span></label>}</> : completed.length > 0 ? <div className="summary-title summary-success"><Check size={15} />{completed.length}개 파일 변환 완료</div> : <div className="summary-title"><img className="foot-logo" src={wingSolid} alt="" aria-hidden="true" draggable={false} />Forma<span className="summary-size">v{capabilities.version}</span></div>}
         </div><div className="convert-actions">{state.running ? <button className="button secondary cancel-all" onClick={() => action(() => bridge.cancel())}>전체 취소</button> : <button className="button primary convert-button" disabled={!ready || !visiblePending.length} onClick={() => action(() => bridge.start(visiblePending.map(job => job.id)))}><span>변환 시작</span>{visiblePending.length > 0 ? <span className="button-count">{visiblePending.length}</span> : <ArrowRight size={16} />}</button>}</div></div>
       </footer>
     </main>
 
-    {dragging && <div className="drag-overlay"><div><ArrowDownToLine size={36} strokeWidth={1.5} /><h2>{view === 'pdf' ? '여기에 PDF를 놓으세요' : view === 'video' ? '여기에 MP4를 놓으세요' : '여기에 파일을 놓으세요'}</h2><p>{view === 'pdf' ? '새 용지 크기를 고른 뒤 변환할 수 있습니다.' : view === 'video' ? 'MP4를 MP3로 바꿀 수 있습니다.' : '사진과 문서를 함께 추가할 수 있어요.'}</p></div></div>}
+    {dragging && <div className="drag-overlay"><div><ArrowDownToLine size={34} strokeWidth={1.4} /><h2>{view === 'pdf' ? '여기에 PDF를 놓으세요' : view === 'video' ? '여기에 MP4를 놓으세요' : '여기에 파일을 놓으세요'}</h2></div></div>}
     {message && <div className="notification" role="status"><Info size={17} /><p>{message}</p><button className="icon-button" aria-label="알림 닫기" onClick={() => setMessage('')}><X size={16} /></button></div>}
     {dialog?.type === 'options' && <OptionsDialog job={dialog.job} settings={state.settings} onClose={closeDialog} onSave={options => bridge.updateJob({ id: dialog.job.id, options })} />}
     {dialog?.type === 'settings' && <SettingsDialog settings={state.settings} capabilities={capabilities} onClose={closeDialog} onSave={settings => bridge.saveSettings(settings)} onChooseFolder={() => action(() => bridge.chooseFolder())} />}

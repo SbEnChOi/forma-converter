@@ -2,6 +2,10 @@
 
 Forma includes the following open-source components. Runtime package license files are also retained with their packages. Electron and Chromium notices are distributed in the executable folder. No Microsoft Office or Windows font binaries are redistributed.
 
+## Bundled fonts (SIL Open Font License 1.1)
+
+Forma bundles Oswald, Mona Sans and JetBrains Mono for its interface. License texts are included in assets/fonts (Oswald-OFL.txt, MonaSans-OFL.txt) and the JetBrains Mono package.
+
 ## HanDoc (vendored)
 
 Source: https://github.com/muin-company/handoc
