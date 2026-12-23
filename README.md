@@ -2,7 +2,7 @@
 
 사진과 문서, 동영상을 이 컴퓨터에서 변환하는 Windows 앱입니다.
 파일을 외부 변환 서버에 올리지 않습니다. 계정과 API 키가 필요하지 않습니다.
-MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 수 있습니다.
+MP4에서 소리를 추출하거나 공개 YouTube 영상을 MP4 또는 MP3로 저장할 수 있습니다.
 
 > A local Windows file converter for photos, documents, video, HWP/HWPX, Office, PDF and Markdown, plus YouTube video downloads.
 
@@ -10,8 +10,8 @@ MP4는 MP3로 바꾸고, YouTube 영상은 화질을 골라 MP4로 내려받을 
 
 ## 시작하기
 
-- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-1.7.0-Setup.exe`를 받아 실행합니다. 1.6.0부터는 앱 안에서 바로 업데이트됩니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
-- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.7.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
+- 설치: [GitHub Releases](https://github.com/SbEnChOi/forma-converter/releases/latest)에서 `Forma-<버전>-Setup.exe`를 받아 실행합니다. 1.6.0부터는 앱 안에서 바로 업데이트됩니다. 설치 과정에서 바탕 화면 바로가기를 만들 수 있습니다.
+- 직접 빌드: 아래 **개발과 검사**의 `npm run package`를 실행하면 `release/Forma-1.8.0-Setup.exe`와 `release/win-unpacked/Forma.exe`가 만들어집니다.
 - Windows 10/11, 64비트 환경을 지원합니다.
 - 사진, PDF 사진·텍스트 추출, 한글 문서, MP4 → MP3 변환은 앱에 포함된 도구로 작동합니다.
 - YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 사용할 때 필요한 도구(yt-dlp)를 공식 GitHub 릴리스에서 자동으로 내려받아 확인한 뒤 사용합니다.
@@ -77,19 +77,20 @@ A4 PDF를 B4·A3 등으로 바꿀 때는 사이드바의 **PDF 크기** 탭을 �
 
 ![동영상 탭](docs/video.png)
 
-사이드바의 **동영상** 탭에서 두 가지를 할 수 있습니다.
+사이드바의 **동영상** 탭에서 파일이나 링크를 추가합니다.
 
 1. **MP4 → MP3**: MP4 파일을 끌어놓거나 추가하고, 파일 오른쪽 설정에서 음질을 고릅니다. 소리만 꺼내 MP3로 저장하며 영상은 결과에 포함되지 않습니다.
-2. **YouTube → MP4**: 목록 위 링크 칸에 YouTube 영상 주소(`youtube.com/watch?v=…`, `youtu.be/…`, Shorts)를 붙여넣고 **링크 추가**를 누릅니다. 설정에서 화질을 고른 뒤 **변환 시작**을 누르면 MP4로 저장합니다.
+2. **YouTube → MP4**: 공개 영상 링크(`youtube.com/watch?v=…`, `youtu.be/…`, Shorts)를 붙여넣고 **링크 추가**를 누릅니다. 기본 출력은 `MP4`입니다. 설정에서 화질을 고릅니다.
+3. **YouTube → MP3**: 링크를 추가한 뒤 해당 행의 **출력 형식**을 `MP3`로 바꿉니다. **변환 설정**에서 음질을 고르고 **변환 시작**을 누르면 영상 제목으로 MP3만 저장합니다. MP4를 따로 저장할 필요가 없습니다.
 
 음질은 `128 kbps`(가벼운 파일), `192 kbps`(균형, 기본값), `320 kbps`(최고 음질) 중에서 고릅니다.
 화질은 `360p`, `480p`, `720p`(기본값), `1080p`, `최고 화질` 중에서 고릅니다.
-YouTube 영상은 고른 화질보다 높지 않은 영상 중 H.264·AAC를 우선으로 받고, 그런 영상이 없으면 가능한 다른 형식을 MP4로 담습니다.
+YouTube를 MP4로 저장할 때는 고른 화질보다 높지 않은 영상 중 H.264·AAC를 우선으로 받고, 그런 영상이 없으면 가능한 다른 형식을 MP4로 담습니다.
 완료되면 영상 제목이 파일 이름이 됩니다.
 
 YouTube 결과는 저장 위치를 따로 고르지 않으면 `내려받기\Forma` 폴더에 저장하고, MP4 → MP3 결과는 원본 옆의 `변환된 파일` 폴더에 저장합니다.
 YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 한 번은 yt-dlp 도구를 내려받느라 시간이 조금 더 걸립니다.
-비공개 영상, 로그인이 필요한 영상, 연령 제한 영상은 받지 못할 수 있습니다.
+로그인 없이 재생되는 공개 영상만 지원합니다. 저장 권한이 있는 영상에만 사용하세요.
 
 ## 지원 형식
 
@@ -104,7 +105,7 @@ YouTube 영상 받기는 인터넷 연결이 필요합니다. 처음 한 번은 
 | PPT, PPTX | PDF, PPTX, 페이지별 PNG/JPG — 원본과 같은 출력 제외 |
 | PDF | PDF(용지 크기 변경), 페이지별 PNG/JPG, TXT, DOCX, MD |
 | MP4 | MP3 — 128·192·320 kbps |
-| YouTube 영상 링크 | MP4 — 360p·480p·720p·1080p·최고 화질 |
+| 공개 YouTube 영상 링크 | MP4 — 360p·480p·720p·1080p·최고 화질 / MP3 — 128·192·320 kbps |
 
 암호가 걸린 문서와 배포용 제한 파일은 지원하지 않습니다.
 스캔한 PDF의 문자 인식(OCR)은 포함하지 않습니다. 스캔 PDF도 사진으로 추출할 수 있습니다.
@@ -149,7 +150,7 @@ Office 검사는 원본 사본을 사용하며, 앱이 연 문서와 자신이 �
 
 HWP·HWPX에는 `@rhwp/core`와 vendored HanDoc 코드를 사용합니다.
 HanDoc에는 이미지 참조와 색상 해석을 보완한 작은 수정이 있습니다. 원본 버전은 `vendor/handoc/UPSTREAM_COMMIT`에 기록했습니다.
-MP4 → MP3 변환에는 `ffmpeg-static`에 포함된 FFmpeg(GPL v3)을 사용합니다.
+MP4와 YouTube에서 MP3를 만들 때는 `ffmpeg-static`에 포함된 FFmpeg(GPL v3)을 사용합니다.
 YouTube 영상 받기에는 yt-dlp(Unlicense)를 사용하며, 앱에 포함하지 않고 처음 사용할 때 공식 GitHub 릴리스에서 내려받아 SHA-256으로 확인합니다.
 화면은 Hermes 디자인 언어(짙은 남색 사이드바, 흰 카드, 파란 `#0000F2`, 3~15px 모서리, Oswald·Mona Sans·JetBrains Mono 글꼴)를 따릅니다. 글꼴 라이선스 원문은 `assets/fonts`에 있습니다.
 

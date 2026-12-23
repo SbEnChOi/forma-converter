@@ -72,6 +72,21 @@ test('a silent MP4 fails with a clear Korean message', async () => {
   await assert.rejects(run({ source: silent }), /소리가 없어/);
 });
 
+test('YouTube link converts directly to MP3 at the selected bitrate without saving a video', {
+  skip: !process.env.FORMA_YTDLP || !process.env.FORMA_YTDLP_TEST_URL,
+  timeout: 240000,
+}, async () => {
+  const destination = path.join(directory, '유튜브 음원');
+  const result = await run({ url: process.env.FORMA_YTDLP_TEST_URL, options: { audioBitrate: 320 }, destination });
+  assert.equal(result.paths.length, 1);
+  const [file] = result.paths;
+  assert.equal(path.extname(file), '.mp3');
+  assert.deepEqual(await fs.readdir(destination), [path.basename(file)]);
+  const info = await inspect(file);
+  assert.match(info, /Audio: mp3.*320 kb\/s/);
+  assert.doesNotMatch(info, /Video:/);
+});
+
 test('YouTube link downloads a real MP4 with the selected quality', {
   skip: !process.env.FORMA_YTDLP || !process.env.FORMA_YTDLP_TEST_URL ? 'set FORMA_YTDLP and FORMA_YTDLP_TEST_URL to run the real YouTube check' : false,
   timeout: 240000,

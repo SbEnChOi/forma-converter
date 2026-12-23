@@ -2,6 +2,7 @@ import path from 'node:path';
 
 const imageOutputs = ['jpg', 'png', 'webp', 'avif', 'tiff', 'pdf'];
 export const pageSizeValues = Object.freeze(['original', 'a3', 'a4', 'a5', 'b4', 'b5', 'letter', 'legal']);
+export const youtubeFormats = Object.freeze(['mp4', 'mp3']);
 export const audioBitrateValues = Object.freeze([128, 192, 320]);
 export const videoQualityValues = Object.freeze(['360p', '480p', '720p', '1080p', 'best']);
 const definitions = {

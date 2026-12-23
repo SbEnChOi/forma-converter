@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { defaultSettings, getFormatInfo, normalizeOptions, normalizeSettings } from './catalog.mjs';
+import { defaultSettings, getFormatInfo, normalizeOptions, normalizeSettings, youtubeFormats } from './catalog.mjs';
 import { makeThumbnail } from './images.mjs';
 import { parseYoutubeUrl } from './media.mjs';
 
@@ -126,7 +126,7 @@ export class JobManager extends EventEmitter {
     if (this.jobs.some((job) => job.url === link.url && ['pending', 'processing', 'cancelling'].includes(job.status))) return;
     const job = {
       id: randomUUID(), source: link.url, url: link.url, name: `YouTube 영상 (${link.id})`, extension: 'url',
-      category: 'video', size: 0, format: 'mp4', availableFormats: ['mp4'],
+      category: 'video', size: 0, format: 'mp4', availableFormats: youtubeFormats,
       options: normalizeOptions(this.settings), outputs: [], warnings: [], status: 'pending', createdAt: new Date().toISOString(),
     };
     this.jobs.push(job); this.changed();

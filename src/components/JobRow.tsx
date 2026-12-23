@@ -30,7 +30,7 @@ export default function JobRow({ job, history = false, bridge, onOptions, onDeta
       <div className="file-name" title={job.name}><span className="file-stem">{namePrefix}</span>{nameTail && <span className="file-tail">{nameTail}</span>}<span className="file-extension">{extension}</span></div>
       <div className="file-meta">{job.url ? <><span>YouTube</span><span className="meta-dot">·</span><span>{displayFormat(job.format)}</span></> : <><span>{displayFormat(job.extension)}</span><span className="meta-dot">·</span><span>{formatBytes(job.size)}</span></>}
         {job.format === 'mp3' && job.options.audioBitrate && <><span className="meta-dot">·</span><span>{job.options.audioBitrate} kbps</span></>}
-        {job.url && job.options.videoQuality && <><span className="meta-dot">·</span><span>{displayVideoQuality(job.options.videoQuality)}</span></>}
+        {job.url && job.format === 'mp4' && job.options.videoQuality && <><span className="meta-dot">·</span><span>{displayVideoQuality(job.options.videoQuality)}</span></>}
         {job.format === 'pdf' && job.options.pageSize && job.options.pageSize !== 'original' && <><span className="meta-dot">·</span><span>{displayPageSize(job.options.pageSize)} 용지</span></>}
         {history && job.completedAt && <><span className="meta-dot">·</span><span>{formatDate(job.completedAt)}</span></>}
         {job.sourceCount && job.sourceCount > 1 ? <><span className="meta-dot">·</span><span>{job.sourceCount}개 파일</span></> : null}

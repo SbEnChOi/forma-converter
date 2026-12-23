@@ -80,6 +80,25 @@ test('real worker converts a file with a Korean path', async () => {
   assert.ok((await fs.stat(result.paths[0])).size > 0);
 });
 
+test('YouTube jobs can switch to MP3 and keep audio quality and title in history', async () => {
+  const { manager } = await setup(async (input) => {
+    assert.equal(input.format, 'mp3');
+    assert.equal(input.options.audioBitrate, 320);
+    return { paths: [path.join(input.destination, '바다 소리.mp3')], warnings: [] };
+  });
+  await manager.addYoutube('https://youtu.be/jNQXAC9IVRw');
+  const [job] = manager.jobs;
+  assert.equal(job.format, 'mp4');
+  assert.deepEqual(job.availableFormats, ['mp4', 'mp3']);
+  assert.throws(() => manager.update({ id: job.id, format: 'wav' }), /출력 형식/);
+  manager.update({ id: job.id, format: 'mp3', options: { audioBitrate: 320 } });
+  manager.start(); await manager.runPromise;
+  await manager.shutdown();
+  assert.equal(job.status, 'completed', job.error);
+  assert.equal(manager.history[0].name, '바다 소리.mp3');
+  assert.equal(manager.history[0].options.audioBitrate, 320);
+});
+
 test('YouTube links become MP4 jobs in the downloads folder and learn their title', async () => {
   const calls = [];
   const { manager, directory } = await setup(async (input) => { calls.push(input); return { paths: [path.join(directory, '내려받기', 'Forma', '강아지 영상.mp4')], warnings: [] }; });

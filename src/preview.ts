@@ -36,7 +36,7 @@ export function createPreviewBridge(): FormaBridge {
     async getSettings() { return structuredClone(state.settings); },
     async saveSettings(settings) { state.settings = { ...state.settings, ...settings }; emit(); },
     async clearHistory() { state.history = []; emit(); },
-    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.7.0' }; },
+    async getCapabilities() { return { word: true, excel: true, powerpoint: true, version: '1.8.0' }; },
     async listGallery() { return { root: 'C:\Users\사용자\Pictures\Forma-배경', items: [] }; },
     openGalleryFolder: desktopOnly,
     async getUpdateState() { return structuredClone(updateState); },

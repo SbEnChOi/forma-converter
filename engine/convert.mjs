@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { getFormatInfo, normalizeOptions } from './catalog.mjs';
+import { getFormatInfo, normalizeOptions, youtubeFormats } from './catalog.mjs';
 import { checkCancelled, commitResults, makeStage, removeStage, safeStem } from './files.mjs';
 import { convertMp3, convertYoutube, parseYoutubeUrl } from './media.mjs';
 import { convertImage, imagesToPdf } from './images.mjs';
@@ -29,7 +29,7 @@ export async function convertFile(input, onProgress) {
   const youtube = input.url != null;
   let info;
   if (youtube) {
-    if (format !== 'mp4' || !parseYoutubeUrl(input.url)) throw new Error('YouTube 영상 설정을 확인해 주세요.');
+    if (!youtubeFormats.includes(format) || !parseYoutubeUrl(input.url)) throw new Error('YouTube 영상 설정을 확인해 주세요.');
   } else {
     info = await verifySource(source);
     if (!info.outputs.includes(format)) throw new Error('선택한 파일에서 지원하지 않는 출력 형식입니다.');
@@ -41,7 +41,7 @@ export async function convertFile(input, onProgress) {
   try {
     onProgress?.('변환 중');
     let result;
-    if (youtube) result = await convertYoutube(input.url, options, stage, signal, onProgress, { toolsDir: input.toolsDir });
+    if (youtube) result = await convertYoutube(input.url, format, options, stage, signal, onProgress, { toolsDir: input.toolsDir });
     else if (Array.isArray(input.sources) && input.sources.length > 1) {
       if (format !== 'pdf' || input.sources.length > 500) throw new Error('사진 묶기 설정을 확인해 주세요.');
       for (const file of input.sources) {

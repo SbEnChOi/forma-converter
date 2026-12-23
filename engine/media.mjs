@@ -81,8 +81,8 @@ export async function convertMp3(source, options, stage, signal, onProgress) {
     '-vn', '-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', `${bitrate}k`, '-id3v2_version', '3', '-f', 'mp3', output,
   ], { signal });
   if (code !== 0) {
-    if (/matches no streams|does not contain any stream/i.test(stderr)) throw new Error('이 MP4에는 소리가 없어 MP3로 바꿀 수 없습니다. 소리가 들어 있는 영상을 선택해 주세요.');
-    throw new Error('MP3로 바꾸지 못했습니다. MP4 파일이 정상적으로 열리는지 확인해 주세요.');
+    if (/matches no streams|does not contain any stream/i.test(stderr)) throw new Error('이 영상에는 소리가 없어 MP3로 바꿀 수 없습니다. 소리가 들어 있는 영상을 선택해 주세요.');
+    throw new Error('MP3로 바꾸지 못했습니다. 원본에 재생할 수 있는 오디오가 있는지 확인해 주세요.');
   }
   return { paths: [output], warnings: [] };
 }
@@ -108,36 +108,45 @@ async function ensureYtDlp(toolsDir, signal, onProgress) {
   return target;
 }
 
-export async function convertYoutube(url, options, stage, signal, onProgress, { toolsDir } = {}) {
+export async function convertYoutube(url, format, options, stage, signal, onProgress, { toolsDir } = {}) {
   const link = parseYoutubeUrl(url);
   if (!link) throw new Error('YouTube 영상 링크를 확인해 주세요.');
   const quality = videoQualityValues.includes(options.videoQuality) ? options.videoQuality : '720p';
   const ytDlp = await ensureYtDlp(toolsDir, signal, onProgress);
-  const ffmpeg = ffmpegBinary();
+  const audioOnly = format === 'mp3';
   const height = VIDEO_HEIGHTS[quality];
   // Prefer H.264 + AAC for player compatibility; fall back to the best streams under the chosen height.
   const selector = height
     ? `bv*[height<=${height}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=${height}]+ba/b[height<=${height}]/bv*+ba/b`
     : 'bv*[vcodec^=avc1]+ba[ext=m4a]/bv*+ba/b';
-  onProgress?.('YouTube 영상 받는 중');
+  const phase = audioOnly ? 'YouTube 오디오 받는 중' : 'YouTube 영상 받는 중';
+  onProgress?.(phase);
   const { code, stderr } = await runTool(ytDlp, [
-    '--no-playlist', '--newline', '--js-runtimes', 'node', '-f', selector,
-    '--merge-output-format', 'mp4', '--remux-video', 'mp4', '--ffmpeg-location', path.dirname(ffmpeg),
-    '-o', path.join(stage, '%(title)s.%(ext)s'), link.url,
+    '--ignore-config', '--no-playlist', '--newline', '--js-runtimes', 'node',
+    ...(audioOnly ? ['-f', 'ba/b'] : ['-f', selector, '--merge-output-format', 'mp4', '--remux-video', 'mp4']),
+    '--ffmpeg-location', path.dirname(ffmpegBinary()),
+    '-o', path.join(stage, audioOnly ? '%(title).100s.%(ext)s' : '%(title)s.%(ext)s'), link.url,
   ], {
     signal,
     onLine: (line) => {
       const progress = line.match(/^\[download\]\s+([\d.]+)%/);
-      if (progress) onProgress?.(`YouTube 영상 받는 중 ${Math.min(100, Math.floor(Number(progress[1])))}%`);
+      if (progress) onProgress?.(`${phase} ${Math.min(100, Math.floor(Number(progress[1])))}%`);
       else if (line.startsWith('[Merger]') || line.startsWith('[VideoRemuxer]')) onProgress?.('MP4로 마무리 중');
     },
   });
   if (code !== 0) {
     if (/Sign in to confirm|not a bot|cookies/i.test(stderr)) throw new Error('YouTube가 이 컴퓨터의 요청을 막았습니다. 잠시 후 다시 시도하거나 다른 영상으로 확인해 주세요.');
     if (/Unsupported URL|is unavailable|Video unavailable|not available|Incomplete YouTube ID/i.test(stderr)) throw new Error('이 YouTube 영상을 받을 수 없습니다. 공개된 영상인지, 링크가 올바른지 확인해 주세요.');
-    throw new Error('YouTube 영상을 MP4로 저장하지 못했습니다. 인터넷 연결과 링크를 확인해 주세요.');
+    throw new Error(`YouTube 영상을 ${format.toUpperCase()}로 저장하지 못했습니다. 인터넷 연결과 링크를 확인해 주세요.`);
   }
-  const files = (await fs.readdir(stage)).filter((name) => /\.mp4$/i.test(name)).sort();
+  const downloaded = await fs.readdir(stage);
+  if (audioOnly) {
+    const track = downloaded.find((name) => /\.(m4a|webm|opus|mp4|ogg|aac)$/i.test(name));
+    if (!track) throw new Error('YouTube 영상에서 오디오를 찾지 못했습니다. 다른 영상을 선택해 주세요.');
+    checkCancelled(signal);
+    return convertMp3(path.join(stage, track), options, stage, signal, onProgress);
+  }
+  const files = downloaded.filter((name) => /\.mp4$/i.test(name)).sort();
   if (!files.length) throw new Error('YouTube 영상에서 MP4 파일을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
   return { paths: files.map((name) => path.join(stage, name)), warnings: [] };
 }

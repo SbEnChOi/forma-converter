@@ -23,7 +23,7 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
   const image = job.category === 'image';
   const video = job.category === 'video';
   const youtube = video && Boolean(job.url);
-  const audio = video && !youtube;
+  const audio = job.format === 'mp3';
   const pdf = job.category === 'pdf' && ['png', 'jpg', 'jpeg', 'txt', 'md'].includes(job.format);
   const pdfOutput = job.format === 'pdf';
 
@@ -67,14 +67,14 @@ export default function OptionsDialog({ job, settings, onClose, onSave }: {
         {audio && <div className="setting-field">
           <label htmlFor="audio-bitrate">MP3 음질</label>
           <div className="select-wrap"><select id="audio-bitrate" value={audioBitrate} onChange={event => setAudioBitrate(Number(event.target.value) as AudioBitrate)}>{audioBitrateOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
-          <p className="field-help">숫자가 높을수록 소리가 선명하고 파일이 커집니다. 영상은 결과에 포함되지 않습니다.</p>
+          <p className="field-help">소리만 저장합니다. 비트레이트가 높을수록 파일은 커지지만 원본보다 음질이 좋아지지는 않습니다.</p>
         </div>}
-        {youtube && <div className="setting-field">
+        {youtube && job.format === 'mp4' && <div className="setting-field">
           <label htmlFor="video-quality">YouTube 화질</label>
           <div className="select-wrap"><select id="video-quality" value={videoQuality} onChange={event => setVideoQuality(event.target.value as VideoQuality)}>{videoQualityOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
           <p className="field-help">고른 화질보다 높지 않은 영상을 MP4로 저장합니다. ‘최고 화질’은 원본에서 가장 높은 화질을 받습니다.</p>
         </div>}
-        {youtube && <div className="inline-note"><Info size={16} /><p>인터넷 연결로 YouTube에서 영상을 내려받습니다. 처음 한 번은 필요한 도구를 준비하느라 조금 더 걸립니다.</p></div>}
+        {youtube && <div className="inline-note"><Info size={16} /><p>YouTube에서 내려받으려면 인터넷 연결이 필요합니다. 처음 한 번은 필요한 도구를 준비하느라 조금 더 걸립니다.</p></div>}
         {!image && !video && <div className="inline-note"><Info size={17} /><p>{job.category === 'pdf' ? '스캔한 PDF의 문자를 인식하는 OCR은 지원하지 않습니다. 사진 추출은 스캔한 PDF에서도 사용할 수 있습니다.' : ['hwp', 'hwpx'].includes(job.extension.replace(/^\./, '').toLowerCase()) ? '복잡한 표·수식·특수 글꼴은 원본과 다를 수 있습니다. 변환 후 결과를 열어 확인해 주세요.' : '문서의 서식과 인쇄 설정을 기준으로 변환합니다. 설치된 글꼴에 따라 결과가 달라질 수 있습니다.'}</p></div>}
         {!image && !video && !pdf && !pdfOutput && <p className="quiet-paragraph">이 형식은 추가 설정 없이 변환할 수 있습니다.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
